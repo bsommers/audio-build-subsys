@@ -1,0 +1,6 @@
+# Raw browser capture: contains account email and unrelated search history
+specs/*.mhtml
+output/
+.venv/
+__pycache__/
+.lyria-lock.json
