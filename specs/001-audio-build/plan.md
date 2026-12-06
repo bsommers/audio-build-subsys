@@ -20,6 +20,12 @@ surfaces:
 3. **Python library** `audio_build`, which the other three surfaces are built on;
 4. **Live console** (`audio-build live`), for interactive real-time steering.
 
+**Priority: Google first.** The owner has a Google AI Ultra 20x plan ($100/month in Gemini API credits
+via AI Studio, plus the plan's Flow Music allowance). v1 gets the most out of those tools: Lyria
+(song, clip, RealTime), Flow Music, and AI Studio's Gemini models for speech, prompt/lyrics drafting
+and audio review. Google providers are the default route for every kind they can serve. Non-Google
+providers are fallbacks (offline/free `procedural`) or come later.
+
 Every output gets a provenance record (provider, model, prompt, seed, cost estimate, watermark, license
 terms), so audio placed in a repo or a shipped game can be traced and checked.
 
@@ -50,26 +56,41 @@ observed defects, which the design must not repeat:
 
 ### 1.2 Scope
 
-**Asset kinds:** `song` (vocals + lyrics), `music` (instrumental: theme, bed, loop), `sfx` (one-shot
-effects, UI sounds, foley), `ambience` (long background textures), `live` (real-time stream capture).
-Speech/TTS is **out of scope for v1**. It slots in later as kind `speech` without contract changes.
+**Asset kinds:** `song` (vocals + lyrics), `music` (instrumental: theme, bed, loop), `stinger`
+(short musical cue, 1–10 s), `sfx` (one-shot effects, UI sounds, foley), `ambience` (long background
+textures), `speech` (voice lines, narration), `live` (real-time stream capture).
 
-**Providers.** v1 ships with the first five; the rest are later, behind the same contract:
+**Providers, in priority order.** All of v1 is Google except the offline fallback and the test double:
 
-| Provider id | Backend | Kinds | Cost model | Status |
-|---|---|---|---|---|
-| `lyria` | Gemini API with an AI Studio key: `lyria-3.5`, `lyria-3-clip-preview` | song, music | per track; Ultra plan monthly credits | v1, docs-verified |
-| `lyria-live` | Gemini Live Music: `models/lyria-realtime-exp` | live, music, ambience | per session time (unverified) | v1, docs-verified |
-| `lyria-vertex` | Vertex AI (`lyria-3-pro-preview`, project-scoped, ADC auth) | song, music | GCP billing | v1, spike |
-| `procedural` | built-in sfxr-style synth (pure Python, deterministic, offline, free) | sfx | free | v1; also the reference/test provider |
-| `fake` | test double; deterministic tones | all | free | v1 (tests, dry runs, demos) |
-| `flow-music` | Google Flow Music via a third-party bridge (useapi.net); no official Google API exists | song, music, stems | Ultra plan Flow credits + bridge fee | **v1.1, opt-in**, see §7 risk R-FLOW |
-| `elevenlabs` | ElevenLabs sound-effects and music APIs | sfx, ambience, music | per generation | v1.1, spike |
-| `stable-audio` | Stability AI Stable Audio API | music, sfx, ambience | per generation | later |
-| `audiocraft` | local MusicGen/AudioGen (GPU, offline) | music, sfx | free (local compute) | later |
+| # | Provider id | Backend | Kinds | Paid from | Status |
+|---|---|---|---|---|---|
+| 1 | `lyria` | Gemini API with an AI Studio key: `lyria-3.5`, `lyria-3-clip-preview` | song, music, stinger (clip → trim/fade) | Ultra monthly API credits | **v1**, docs-verified |
+| 2 | `lyria-live` | Gemini Live Music: `models/lyria-realtime-exp` | live, music, ambience | Ultra monthly API credits | **v1**, docs-verified |
+| 3 | `flow-music` | Google Flow Music (Lyria 3.5 + stems/remix/covers). Google has **no official API**; access is through the useapi.net bridge | song, music, stems | Ultra plan Flow allowance (+ bridge fee) | **v1**, behind the Task 1 gate (§7 R-FLOW) |
+| 4 | `gemini-tts` | Gemini API text-to-speech models (AI Studio key) | speech | Ultra monthly API credits | **v1**, spike |
+| 5 | `lyria-vertex` | Vertex AI `lyria-3-pro-preview` (project-scoped, ADC auth) | song, music | GCP billing (Ultra credits apply if linked to the same billing account; verify) | v1, spike |
+| 6 | `procedural` | built-in sfxr-style synth (pure Python, deterministic, offline, free) | sfx | free | v1 (offline fallback for `sfx`; reference provider) |
+| 7 | `fake` | test double; deterministic tones | all | free | v1 (tests, dry runs, demos) |
+| — | `elevenlabs`, `stable-audio`, `audiocraft` | non-Google | sfx, music, ambience | per generation | **later**; only if Google can't cover a need |
 
-"AI Studio" is not a separate provider. It is where the `lyria` key and the Ultra credits come from
-(Task 13 documents the claim-credits flow).
+**AI Studio, beyond Lyria.** AI Studio is the key and credit source for providers 1, 2 and 4, and it
+also powers two **assist** features in the core (not providers). Both are opt-in per request and charged
+to the same credits:
+- `assist.draft`: a Gemini text model expands a short ask ("boss fight music") into a structured Lyria
+  prompt (genre, BPM, key, instruments, `[0:00–0:10]` section timeline) and lyrics, following the Lyria
+  prompt guide. The output is shown and recorded; it's never sent silently.
+- `assist.review`: Gemini audio understanding listens to a generated file and returns a JSON critique
+  (matches prompt? clipping/artifacts? loop seam? 1–5 score). Builds can use it to pick the best of N
+  `variations`.
+
+**Gap honestly stated:** Google has no dedicated sound-effects model. `sfx` routes to `procedural` by
+default. Musical stingers use `lyria` clip + trim. Realistic foley is the first reason to add a non-Google
+provider later.
+
+**Ultra credit tracking:** every paid call is appended to `~/.local/share/audio-build/usage.jsonl`
+(provider, model, estimated USD/credits, timestamp). `audio-build usage` shows the month so far
+against the configured allowances (default `api_credits_usd = 100`; `flow_credits` set by the user
+after Task 1 confirms the real figure; the transcript's "30,000" is unverified).
 
 ### 1.3 Spec corrections for Lyria (transcript → docs, 2026-12-06)
 
@@ -103,7 +124,7 @@ Speech/TTS is **out of scope for v1**. It slots in later as kind `speech` withou
         │ Provider (Protocol) + Capabilities                   │ AudioSink
  ┌──────▼───────────────────────────────────────────────┐ ┌────▼────────────┐
  │ providers/ lyria  lyria_live  lyria_vertex  procedural│ │ sounddevice/Null│
- │            fake   flow_music  elevenlabs  (registry)  │ └─────────────────┘
+ │            fake   flow_music  gemini_tts  (registry)  │ └─────────────────┘
  └───────────────────────────────────────────────────────┘
 ```
 
@@ -116,11 +137,12 @@ SDK or HTTP client is imported.
 ```
 pyproject.toml   # scripts: audio-build = audio_build.cli:main ; audio-build-mcp = audio_build.mcp_server:main
                  # extras: [lyria] google-genai ; [vertex] google-genai ; [live-audio] sounddevice ;
-                 #         [elevenlabs] httpx ; [all]
+                 #         [flow] httpx ; [all]
 src/audio_build/
   models.py errors.py config.py secrets.py
-  core/{router,generate,live,build,post,provenance,paths,audio,budget}.py
-  providers/{base,registry,lyria,lyria_live,lyria_vertex,procedural,fake,flow_music,elevenlabs}.py
+  core/{router,generate,live,build,post,provenance,paths,audio,budget,usage}.py
+  assist/{draft,review}.py         # Gemini text + audio-understanding helpers (AI Studio key)
+  providers/{base,registry,lyria,lyria_live,lyria_vertex,procedural,fake,flow_music,gemini_tts}.py
   sinks/{base,sounddevice_sink,null_sink}.py
   cli.py mcp_server.py live_console.py
 tests/{unit,integration,system,security,perf,stress,contract,live}/  tests/fixtures/
@@ -136,7 +158,7 @@ docs/{providers.md, licensing.md, quickstart.md}
 Written in Task 2, before any logic. All types are frozen dataclasses in `models.py`.
 
 ```python
-Kind        = Literal["song", "music", "sfx", "ambience", "live"]
+Kind        = Literal["song", "music", "stinger", "sfx", "ambience", "speech", "live"]
 AudioFormat = Literal["wav", "mp3", "ogg", "flac"]
 
 @dataclass(frozen=True)
@@ -145,6 +167,10 @@ class AudioSpec:                       # what the caller wants, provider-neutral
     prompt: str                        # 1..4000 chars
     duration_s: float | None = None    # hint; providers declare whether they honor it
     lyrics: str | None = None          # song only
+    voice: str | None = None           # speech only: provider voice name
+    script: str | None = None          # speech only: text to speak (prompt = delivery/style)
+    draft: bool = False                # run assist.draft on prompt first (paid, recorded)
+    review: bool = False               # run assist.review on output; with variations>1, pick best
     instrumental: bool | None = None
     bpm: int | None = None             # 40..240 (provider may narrow)
     key: str | None = None             # e.g. "D minor"
@@ -277,9 +303,9 @@ ProviderError(retryable) ManifestError PostProcessError(code="ffmpeg_missing" | 
 
 If `provider` is set, that provider is used. A provider that can't do the request raises `Unsupported`
 naming the providers that can; there is no silent fallback (D7). If `provider` is `None`, the router
-takes the user's preference list for the kind from config (`[routing] sfx = ["elevenlabs", "procedural"]`),
-then the built-in defaults (`song→lyria, music→lyria, live→lyria-live, sfx→procedural,
-ambience→lyria-live`). It filters to configured, healthy providers that `validate()` the request, and
+takes the user's preference list for the kind from config (`[routing] song = ["flow-music", "lyria"]`),
+then the built-in Google-first defaults (`song→[lyria, flow-music], music→[lyria, flow-music],
+stinger→lyria, live→lyria-live, ambience→lyria-live, speech→gemini-tts, sfx→procedural`). It filters to configured, healthy providers that `validate()` the request, and
 picks the first. The decision and the reason are recorded in `warnings` and shown on every surface.
 
 ### 3.2 Build manifest (`audio.toml`), schema 1
@@ -294,6 +320,7 @@ fmt = "ogg"
 loudness_lufs = -16
 [defaults.music]  provider = "lyria"
 [defaults.sfx]    provider = "procedural"
+[defaults.speech] provider = "gemini-tts"
 
 [[asset]]
 id = "menu_theme"                    # ^[a-z0-9_]{1,64}$, unique
@@ -325,12 +352,15 @@ Generation costs money, so **skipping is the default**.
 | Capability | Library | MCP tool | CLI | Live console |
 |---|---|---|---|---|
 | Generate (any kind) | `generate()` | `generate_audio` | `audio-build gen --kind … "prompt"` | — |
-| Shortcut: song / music / sfx | same | (same tool; `kind` arg) | `audio-build song|music|sfx "prompt"` | — |
+| Shortcuts per kind | same | (same tool; `kind` arg) | `audio-build song|music|stinger|sfx|speech "prompt"` | — |
 | Real-time capture | `live()` | `capture_live_music` (≤ 60 s default) | `audio-build live --record --seconds N` | interactive |
 | Plan / build manifest | `plan()` / `build()` | `plan_audio_build`, `run_audio_build` (needs `confirm=true`) | `audio-build plan` / `build` | — |
 | Post-process existing file | `post_process()` | `process_audio` | `audio-build process FILE --lufs -16 --loop` | — |
 | Inspect | `probe()` | `probe_audio` | `audio-build probe FILE` | — |
 | Providers + health | `providers()` | `list_audio_providers` | `audio-build providers` / `doctor` | `--check` |
+| Draft a prompt/lyrics | `assist.draft()` | `draft_music_prompt` | `audio-build draft "boss fight"` | `draft <ask>` |
+| Review a file | `assist.review()` | `review_audio` | `audio-build review FILE` | — |
+| Credit usage this month | `usage()` | `audio_usage` | `audio-build usage` | status line |
 | Init project | `init()` | — (human-only: writes config) | `audio-build init` (writes `audio.toml` + MCP snippets) | — |
 
 All surfaces return `AudioResult.to_json()` / `BuildReport.to_json()` or an `AudioBuildError` as
@@ -353,8 +383,7 @@ All surfaces return `AudioResult.to_json()` / `BuildReport.to_json()` or an `Aud
   lists tools with zero credentials (D2).
 - G4 **Path confinement:** no write outside `OutputRoot`; symlink-aware; atomic writes; no overwrite
   without `overwrite`/`--force` (D3).
-- G5 **Secrets:** each provider reads env vars (`GEMINI_API_KEY`, `ELEVENLABS_API_KEY`,
-  `USEAPI_TOKEN`, ADC for Vertex) or `~/.config/audio-build/credentials.toml` (mode 0600 enforced).
+- G5 **Secrets:** each provider reads env vars (`GEMINI_API_KEY`, `USEAPI_TOKEN`, ADC for Vertex) or `~/.config/audio-build/credentials.toml` (mode 0600 enforced).
   Secrets never appear in logs, errors, results, sidecars, lockfiles or repr (D8).
 - G6 **Spend is explicit:** every paid path estimates cost first; unknown cost is shown as unknown, never
   as 0. A process-wide `AUDIO_BUILD_MAX_CALLS` (default 50) and a per-build `max_cost_usd` apply. The
@@ -394,7 +423,7 @@ Tiers map to `scripts/verify.sh --tier <t>`. "F" means it runs against the `fake
 | ID | Case | Expect |
 |---|---|---|
 | RT1 | explicit provider lacks kind | `Unsupported` listing capable providers |
-| RT2 | no provider, sfx, elevenlabs unconfigured | picks `procedural`; reason in warnings |
+| RT2 | no provider, song, flow-music not enabled | picks `lyria`; reason in warnings |
 | RT3 | config preference order respected | yes |
 | RT4 | missing extra for chosen provider | `Unsupported` with pip hint; no ImportError |
 | RT5 | entry-point provider registered | appears in `providers()` |
@@ -490,8 +519,8 @@ New providers pass C1–C7 before they're registered as built-ins.
 | LV1 | lyria clip mp3 ~30 s 44.1 kHz | LV2 | lyria-3.5 wav short |
 |---|---|---|---|
 | LV3 | lyria-3.5 + 1 image | LV4 | lyria-live 5 s capture, 48 kHz |
-| LV5 | lyria-vertex one track | LV6 | elevenlabs one sfx (v1.1) |
-| LV7 | flow-music one clip (v1.1, opt-in) | | |
+| LV5 | lyria-vertex one track | LV6 | gemini-tts one voice line |
+| LV7 | flow-music one song (if Task 1 gate passed) | LV8 | assist.draft + assist.review on LV2 output |
 
 ---
 
@@ -499,16 +528,23 @@ New providers pass C1–C7 before they're registered as built-ins.
 
 Each task starts from failing tests, ends with `scripts/verify.sh` green, and is one commit.
 
-### Task 1: Provider spikes, timeboxed, recorded in `research.md`
-**Produces:** verified API facts + trimmed fixtures in `tests/fixtures/<provider>/`.
-- [ ] **lyria:** the Python WAV request shape; whether `output_audio.data` is `str` or `bytes`; realtime
-  chunk encoding; whether `v1beta` live works; error shapes for filtered and 429; real song length.
-  (~4 generations)
-- [ ] **lyria-vertex:** model id, region, auth (ADC), request/response shape, image input.
-- [ ] **elevenlabs:** SFX + music endpoints, duration limits, formats, pricing, **commercial-use terms**.
-- [ ] **flow-music bridge:** what credentials useapi.net needs (account cookie? OAuth?), whether this
-  breaks Google ToS, pricing, endpoints. **Gate:** if it needs your Google session cookie or
-  conflicts with Google ToS, the provider stays unimplemented and §7 R-FLOW records why.
+### Task 1: Google provider spikes, timeboxed, recorded in `research.md`
+**Produces:** verified API facts + trimmed fixtures in `tests/fixtures/<provider>/`. Order = priority.
+- [ ] **AI Studio account:** claim Ultra monthly API credits, link billing, create the key; record the
+  real credit amount, expiry and how usage shows in AI Studio. Confirm per-track Lyria pricing.
+- [ ] **lyria:** the Python WAV request shape; whether `output_audio.data` is `str` or `bytes`; error
+  shapes for filtered and 429; real song length and latency; does a 30 s clip trim cleanly into a
+  stinger. (~4 generations)
+- [ ] **lyria-live:** whether `v1beta` works; Python chunk encoding; session length limit; cost basis.
+- [ ] **flow-music:** (a) does Google offer any official Flow Music API or export path now? If yes, use
+  it and drop the bridge. (b) Otherwise, the useapi.net bridge: what credentials it needs (Google session
+  cookie? OAuth?), whether that conflicts with Google ToS or risks the Ultra account, bridge pricing,
+  endpoints (songs, covers, stems), the real Flow credit allowance on Ultra 20x. **Gate:** if it needs
+  the Google session cookie or breaks ToS, stop and ask the owner before Task 12. They decide
+  whether to accept the risk; the plan does not decide for them.
+- [ ] **gemini-tts:** current TTS model ids, voices, multi-speaker support, formats, pricing.
+- [ ] **assist:** best Gemini model for prompt drafting; audio-understanding input limits for review.
+- [ ] **lyria-vertex:** model id, region, ADC auth, and whether Ultra credits apply to Vertex billing.
 - [ ] Update §1.2, §1.3 and the contracts with the results (fix the plan, not the code).
 
 ### Task 2: Scaffold + contracts
@@ -520,54 +556,70 @@ Each task starts from failing tests, ends with `scripts/verify.sh` green, and is
 ### Task 3: Paths, audio probe, atomic I/O, incremental WAV writer
 **Files:** `core/paths.py`, `core/audio.py`; tests P1–P7, L4, L11 (writer level), G4
 
-### Task 4: Registry, router, budget, `fake` provider, contract suite
-**Files:** `providers/{registry,fake}.py`, `core/{router,budget}.py`, `tests/contract/test_provider_contract.py`
-- [ ] RT1–RT7, C1–C7 (on fake), G6–G7
+### Task 4: Registry, router, budget, usage ledger, `fake` provider, contract suite
+**Files:** `providers/{registry,fake}.py`, `core/{router,budget,usage}.py`, `tests/contract/test_provider_contract.py`
+- [ ] RT1–RT7, C1–C7 (on fake), G6–G7; usage ledger append is atomic per line and monthly rollup is
+  correct across a month boundary (injected clock)
 
 ### Task 5: Generate pipeline + provenance
-**Files:** `core/{generate,provenance}.py`; tests G1–G10 (G1 needs Task 6; mark xfail until then)
+**Files:** `core/{generate,provenance}.py`; tests G1–G10 (run against `fake`)
 
-### Task 6: `procedural` SFX provider
-**Files:** `providers/procedural.py` (sfxr-style: blip, coin, jump, hit, explosion, laser, powerup, UI
-click; seed-deterministic, pure-Python WAV)
-- [ ] C1–C7; G1 deterministic bytes across runs; golden hashes in fixtures
+### Task 6: `lyria` provider (Gemini API): **first real provider**
+**Files:** `providers/lyria.py`; transport-level tests against Task 1 fixtures; C1–C7; LV1–LV3 opt-in.
+Includes `stinger` (clip + trim/fade, which needs the Task 7 trim; until then it returns `Unsupported`).
 
 ### Task 7: Post-processing chain
 **Files:** `core/post.py` (pure-Python: gain, trim, crossfade loop, peak/LUFS measurement
 (ITU-R BS.1770 gating); ffmpeg: encode/resample via list-args subprocess)
 - [ ] PP1–PP7, X6
 
-### Task 8: `lyria` provider (Gemini API)
-**Files:** `providers/lyria.py`; transport-level tests against Task 1 fixtures; C1–C7; LV1–LV3 opt-in
-
-### Task 9: Live engine + `lyria-live` provider + sinks
+### Task 8: Live engine + `lyria-live` provider + sinks
 **Files:** `core/live.py`, `providers/lyria_live.py`, `sinks/*`; L1–L11, LV4
 
-### Task 10: Build/plan + manifest + lock
-**Files:** `core/build.py`, `examples/{audio,game-sfx}.toml`; B1–B12, X5
-
-### Task 11: Surfaces: MCP server + CLI + live console
+### Task 9: Surfaces: MCP server + CLI + live console
 **Files:** `mcp_server.py`, `cli.py`, `live_console.py` (pure `parse_command` + thin async loop)
 - [ ] S1–S10. All three call the library API only; no logic lives in the surfaces.
+- [ ] Milestone: an agent in Claude Code can generate Lyria songs, clips and live captures end-to-end.
 
-### Task 12: `lyria-vertex` provider. Depends on Task 1; C1–C7; LV5
+### Task 10: AI Studio assist (`draft`, `review`) + `gemini-tts` provider
+**Files:** `assist/{draft,review}.py`, `providers/gemini_tts.py`
+- [ ] Draft output validates against a schema (prompt, bpm, key, sections, lyrics); review output
+  validates against `schemas/review.v1.json`; malformed model JSON → one retry then `ProviderError`
+- [ ] best-of-N selection is deterministic for equal scores (lowest variation index wins)
+- [ ] C1–C7 for gemini-tts; LV6, LV8
 
-### Task 13: Docs + IDE wiring
-**Files:** `README.md`, `docs/{quickstart,providers,licensing}.md`, `examples/mcp/*.json`
-- [ ] Setup: claiming Ultra monthly API credits in AI Studio, creating the key, putting the key in env or
-  the credentials file (never in IDE JSON). MCP registration for Claude Code
+### Task 11: Build/plan + manifest + lock
+**Files:** `core/build.py`, `examples/{audio,game-sfx}.toml`; B1–B12, X5
+
+### Task 12: `flow-music` provider, **gated by the Task 1 decision**
+**Files:** `providers/flow_music.py` (official path if one exists; otherwise the bridge). Off until
+`[providers.flow-music] enabled = true`; uses its own credential (`USEAPI_TOKEN`), never the Gemini key
+- [ ] C1–C7; stems come back as multiple files sharing one sidecar group id; LV7
+
+### Task 13: `procedural` SFX provider (offline fallback)
+**Files:** `providers/procedural.py` (sfxr-style: blip, coin, jump, hit, explosion, laser, powerup, UI
+click; seed-deterministic, pure-Python WAV)
+- [ ] C1–C7; deterministic bytes across runs; golden hashes in fixtures
+
+### Task 14: `lyria-vertex` provider. C1–C7; LV5
+
+### Task 15: Docs + IDE wiring
+**Files:** `README.md`, `docs/{quickstart,providers,licensing,ultra-plan}.md`, `examples/mcp/*.json`
+- [ ] `ultra-plan.md`: claiming the Ultra monthly API credits in AI Studio, creating the key, Flow
+  Music allowance, and reading `audio-build usage` against both
+- [ ] Key in env or the credentials file (never in IDE JSON). MCP registration for Claude Code
   (`claude mcp add audio-build -s user -- uv run --directory <repo> audio-build-mcp`), Antigravity,
-  Cursor and Grok Build. The Antigravity and Grok config paths come from the transcript and are verified
-  in this task.
-- [ ] `licensing.md`: per-provider commercial-use terms, the SynthID watermark, and content-filter rules.
-  `license_ref` in every sidecar points here.
+  Cursor and Grok Build. The Antigravity and Grok config paths come from the transcript and are
+  verified in this task.
+- [ ] `licensing.md`: per-provider commercial-use terms (Lyria, Flow Music, Gemini TTS), the SynthID
+  watermark, and content-filter rules. `license_ref` in every sidecar points here.
 - [ ] X4
 
-### Task 14 (v1.1): `elevenlabs` provider. C1–C7; LV6
-### Task 15 (v1.1, gated by Task 1): `flow-music` provider. C1–C7; LV7; disabled unless `[providers.flow-music] enabled = true`
+Later (not v1): non-Google providers (`elevenlabs` for realistic foley first, then `stable-audio`,
+`audiocraft`), only for needs Google can't cover.
 
-Dependencies: 1 → (8, 9, 12, 14, 15); 2 → 3 → 4 → 5 → (6, 7) → 10 → 11 → 13. Tasks 8, 9 and 12 can run
-in parallel after Tasks 1 and 4. No task depends on a later one.
+Dependencies: 1 → (6, 8, 10, 12, 14); 2 → 3 → 4 → 5 → 6 → 7 → 8 → 9 → (10, 11) → 12 → 13 → 14 → 15.
+The order is priority, not a hard chain: 10–14 only need 5 (and 1), so they can run in parallel after 9. No task depends on a later one.
 
 ---
 
@@ -578,7 +630,9 @@ in parallel after Tasks 1 and 4. No task depends on a later one.
 | Agent writes outside the project | `OutputRoot` confinement, symlink-aware | P3, P4, X5 |
 | Prompt-injected agent loops on paid calls | call budget, cost caps, `confirm` on build, plan-first | G6, G7, B11, S5 |
 | Secret leakage (config, logs, sidecars, lock) | env/0600 file, redaction, no secrets in provenance | X1, X2, X4, C6 |
-| **R-FLOW:** the Flow Music bridge is unofficial; it may need your Google session, may break Google ToS, and is a third party handling your account | gated spike; off by default; separate credential; documented risk; can be dropped without affecting anything else | Task 1 gate |
+| **R-FLOW:** without an official API, Flow Music goes through a third-party bridge that may need your Google session, may break Google ToS (risking the Ultra account), and hands your account to a third party | Task 1 checks for an official path first; owner decides on the bridge with the facts; off until enabled; separate credential; removable without affecting other providers | Task 1 gate |
+| Ultra credits run out mid-month | usage ledger + monthly rollup; `doctor` and `plan` warn at 80%; builds refuse past the configured allowance unless `--allow-overage` | Task 4 |
+| Assist model hallucinates a bad prompt or a wrong review | draft is shown and recorded, never sent silently; review is advisory, with the raw score in the sidecar | Task 10 |
 | Unclear license / commercial-use rights for generated audio | `license_ref` + watermark in every sidecar; `licensing.md` per provider | G1 sidecar check |
 | Network stall / WebSocket hang | per-provider stall timeout; wall-clock caps | L3 |
 | Half-written outputs / interrupted builds | atomic replace; incremental WAV; per-asset lock updates | G4, L11, B9 |
@@ -607,8 +661,10 @@ named reasons. The test count is recorded after Task 2 and must never drop.
 
 ## 9. Open decisions
 
-1. **Which "other tools" go in v1?** Recommendation: `procedural` (free, offline, deterministic, and the
-   test reference) in v1, with ElevenLabs in v1.1. Stable Audio and local AudioCraft come later.
-2. **Flow Music:** whether it goes ahead depends on the Task 1 gate. The bridge is unofficial and may
-   need your Google account session.
-3. **Speech/TTS:** out of v1 scope. It's a new `kind` with no contract change if it's wanted later.
+1. **Flow Music bridge:** if Task 1 finds no official Google path, you decide whether to accept the
+   useapi.net bridge's account and ToS risk, with the spike's facts in front of you.
+2. **Foley/realistic SFX:** Google has no SFX model. v1 uses the offline `procedural` synth and Lyria
+   stingers. Add ElevenLabs later only if those fall short.
+
+Settled (2026-12-06): Google tools first (Lyria, Lyria RealTime, Flow Music, AI Studio Gemini for TTS,
+draft and review); non-Google providers deferred; speech is in v1 via `gemini-tts`.
