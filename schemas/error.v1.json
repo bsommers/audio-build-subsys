@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://audio-build.local/schemas/error.v1.json",
+  "title": "AudioBuildError v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["code", "message", "hint", "provider"],
+  "properties": {
+    "code": { "type": "string", "minLength": 1 },
+    "message": { "type": "string", "minLength": 1 },
+    "hint": { "type": ["string", "null"] },
+    "provider": { "type": ["string", "null"] }
+  }
+}

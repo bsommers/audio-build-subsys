@@ -1,0 +1,71 @@
+[build-system]
+requires = ["hatchling>=1.24.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "audio-build"
+version = "0.1.0"
+description = "Multi-provider AI audio toolkit for AI coding agents and humans"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "mcp>=1.0.0",
+    "tomli>=2.0.0; python_version < '3.11'",
+]
+
+[project.optional-dependencies]
+lyria = ["google-genai>=1.0.0"]
+vertex = ["google-genai>=1.0.0"]
+live-audio = ["sounddevice>=0.5.0"]
+flow = ["httpx>=0.27.0"]
+all = ["audio-build[lyria,vertex,live-audio,flow]"]
+
+[project.scripts]
+audio-build = "audio_build.cli:main"
+audio-build-mcp = "audio_build.mcp_server:main"
+
+[dependency-groups]
+dev = [
+    "hypothesis>=6.100",
+    "jsonschema>=4.23",
+    "mypy>=1.13",
+    "pytest>=8.0",
+    "pytest-asyncio>=0.24",
+    "pytest-socket>=0.7",
+    "ruff>=0.8",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/audio_build"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+markers = [
+    "smoke: quick offline smoke checks",
+    "unit: fast unit tests",
+    "contract: provider contract tests",
+    "integration: offline integration tests",
+    "system: surface end-to-end tests",
+    "security: security and import isolation checks",
+    "perf: performance benchmarks",
+    "stress: stress and durability tests",
+    "live: opt-in live provider smoke tests (requires AUDIO_BUILD_LIVE=1)",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.mypy]
+python_version = "3.13"
+mypy_path = "src"
+warn_return_any = true
+disallow_untyped_defs = true
+no_implicit_optional = true
+warn_unused_ignores = true
+check_untyped_defs = true

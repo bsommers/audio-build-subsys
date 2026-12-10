@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://audio-build.local/schemas/audio-result.v1.json",
+  "title": "AudioResult v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "path",
+    "fmt",
+    "duration_s",
+    "sample_rate",
+    "channels",
+    "peak_dbfs",
+    "loudness_lufs",
+    "clipped",
+    "provenance",
+    "sidecar",
+    "warnings"
+  ],
+  "properties": {
+    "schema": { "const": 1 },
+    "path": { "type": "string", "minLength": 1 },
+    "fmt": { "enum": ["wav", "mp3", "ogg", "flac"] },
+    "duration_s": { "type": "number", "minimum": 0 },
+    "sample_rate": { "type": "integer", "minimum": 1 },
+    "channels": { "type": "integer", "minimum": 1, "maximum": 8 },
+    "peak_dbfs": { "type": ["number", "null"] },
+    "loudness_lufs": { "type": ["number", "null"] },
+    "clipped": { "type": "boolean" },
+    "sidecar": { "type": "string", "minLength": 1 },
+    "warnings": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "provider",
+        "model",
+        "kind",
+        "prompt",
+        "lyrics",
+        "seed",
+        "request_sha256",
+        "created_at",
+        "cost",
+        "watermark",
+        "license_ref",
+        "tool_version",
+        "post_chain"
+      ],
+      "properties": {
+        "provider": { "type": "string", "minLength": 1 },
+        "model": { "type": "string", "minLength": 1 },
+        "kind": { "enum": ["song", "music", "stinger", "sfx", "ambience", "speech", "live"] },
+        "prompt": { "type": "string", "minLength": 1 },
+        "lyrics": { "type": ["string", "null"] },
+        "seed": { "type": ["integer", "null"] },
+        "request_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "created_at": { "type": "string", "minLength": 1 },
+        "cost": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["usd", "credits", "basis"],
+          "properties": {
+            "usd": { "type": ["number", "null"], "minimum": 0 },
+            "credits": { "type": ["number", "null"], "minimum": 0 },
+            "basis": { "enum": ["per_track", "per_second", "per_token", "free", "unknown"] }
+          }
+        },
+        "watermark": { "type": ["string", "null"] },
+        "license_ref": { "type": "string", "minLength": 1 },
+        "tool_version": { "type": "string", "minLength": 1 },
+        "post_chain": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    }
+  }
+}
