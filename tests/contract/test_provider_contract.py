@@ -40,11 +40,21 @@ def wav_bytes():
 
 
 def lyria(*outcomes):
-    """The real SDK over a mock network, answering in the recorded response shape."""
-    pytest.importorskip("google.genai", reason="the lyria extra needs Python 3.11+")
-    import httpx2
-
     from audio_build.providers.lyria import LyriaProvider
+
+    return gemini_api(LyriaProvider, *outcomes)
+
+
+def gemini_tts(*outcomes):
+    from audio_build.providers.gemini_tts import GeminiTtsProvider
+
+    return gemini_api(GeminiTtsProvider, *outcomes)
+
+
+def gemini_api(provider_class, *outcomes):
+    """The real SDK over a mock network, answering in the recorded response shape."""
+    pytest.importorskip("google.genai", reason="the Gemini extras need Python 3.11+")
+    import httpx2
 
     queue, requests = list(outcomes), []
 
@@ -65,7 +75,7 @@ def lyria(*outcomes):
         error = {"code": "x", "message": f"simulated failure (key={SECRET})"}
         return httpx2.Response(outcome, json={"error": error})
 
-    provider = LyriaProvider(transport=httpx2.MockTransport(handle))
+    provider = provider_class(transport=httpx2.MockTransport(handle))
     provider.requests = requests
     return provider
 
@@ -76,6 +86,7 @@ HARNESSES = {
         paid_calls=lambda p: p.calls,
     ),
     "lyria": Harness(make=lyria, paid_calls=lambda p: len(p.requests)),
+    "gemini-tts": Harness(make=gemini_tts, paid_calls=lambda p: len(p.requests)),
     "procedural": Harness(
         make=ProceduralProvider, paid_calls=lambda p: 0, prompt="coin pickup", remote=False
     ),

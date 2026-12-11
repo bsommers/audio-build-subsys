@@ -122,6 +122,9 @@ all = [
 lyria = [
     { name = "google-genai", marker = "python_full_version >= '3.11'" },
 ]
+speech = [
+    { name = "google-genai", marker = "python_full_version >= '3.11'" },
+]
 vertex = [
     { name = "google-genai", marker = "python_full_version >= '3.11'" },
 ]
@@ -141,13 +144,14 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "audio-build", extras = ["lyria", "vertex"], marker = "extra == 'all'" },
+    { name = "audio-build", extras = ["lyria", "vertex", "speech"], marker = "extra == 'all'" },
     { name = "google-genai", marker = "python_full_version >= '3.11' and extra == 'lyria'", specifier = ">=3.9,<4" },
+    { name = "google-genai", marker = "python_full_version >= '3.11' and extra == 'speech'", specifier = ">=3.9,<4" },
     { name = "google-genai", marker = "python_full_version >= '3.11' and extra == 'vertex'", specifier = ">=3.9,<4" },
     { name = "mcp", specifier = ">=2.0,<3" },
     { name = "tomli", marker = "python_full_version < '3.11'", specifier = ">=2.0.0" },
 ]
-provides-extras = ["lyria", "vertex", "all"]
+provides-extras = ["lyria", "vertex", "speech", "all"]
 
 [package.metadata.requires-dev]
 dev = [

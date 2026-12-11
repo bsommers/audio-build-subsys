@@ -16,7 +16,8 @@ dependencies = [
 [project.optional-dependencies]
 lyria = ["google-genai>=3.9,<4; python_version >= '3.11'"]
 vertex = ["google-genai>=3.9,<4; python_version >= '3.11'"]
-all = ["audio-build[lyria,vertex]"]
+speech = ["google-genai>=3.9,<4; python_version >= '3.11'"]
+all = ["audio-build[lyria,vertex,speech]"]
 
 [project.scripts]
 audio-build = "audio_build.cli:main"

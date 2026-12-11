@@ -577,10 +577,17 @@ From the Task 1 spikes (`research.md`): use API `v1beta`, SDK retries off, `stor
 
 ### Task 10: AI Studio assist (`draft`, `review`) + `gemini-tts` provider
 **Files:** `assist/{draft,review}.py`, `providers/gemini_tts.py`
-- [ ] Draft output validates against a schema (prompt, bpm, key, sections, lyrics); review output
-  validates against `schemas/review.v1.json`; malformed model JSON → one retry then `ProviderError`
-- [ ] best-of-N selection is deterministic for equal scores (lowest variation index wins)
-- [ ] C1–C7 for gemini-tts; LV6, LV8
+- [x] Draft output validates against `schemas/draft.v1.json`, review against `schemas/review.v1.json`;
+  malformed model JSON → one retry then `ProviderError`
+- [x] best-of-N selection is deterministic for equal scores (lowest variation index wins)
+- [x] C1–C7 for gemini-tts; LV6, LV8 written (`tests/live/test_speech_assist_live.py`), **not run**
+- Done 2026-12-11. Shared client and error mapping live in `providers/_gemini.py` (the one place that
+  imports the Google SDK, lazily). `gemini-tts`: one voice via `voice`, two via
+  `provider_opts.speakers = {name: voice}` with a `Name: line` script; extra `speech`.
+- `draft` and `review` are separate calls (CLI `draft`/`review`, MCP `draft_music_prompt`/`review_audio`,
+  `api.draft`/`api.review`). The `spec.draft` and `spec.review` flags in `generate()` are still
+  refused: Task 11 (build) composes them. Assist calls are recorded in the ledger with an
+  **unknown** cost (the text-model price was not read), and count against the call budget.
 
 ### Task 11: Build/plan + manifest + lock
 **Files:** `core/build.py`, `examples/{audio,game-sfx}.toml`; B1–B12, X5

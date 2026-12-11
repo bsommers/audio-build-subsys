@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://audio-build.local/schemas/review.v1.json",
+  "title": "Review v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "score", "matches", "has_vocals", "artifacts", "issues", "summary", "model"],
+  "properties": {
+    "schema": { "const": 1 },
+    "score": { "type": "integer", "minimum": 1, "maximum": 5 },
+    "matches": { "type": "boolean" },
+    "has_vocals": { "type": "boolean" },
+    "artifacts": { "type": "boolean" },
+    "issues": { "type": "array", "items": { "type": "string" } },
+    "summary": { "type": "string" },
+    "model": { "type": "string", "minLength": 1 }
+  }
+}

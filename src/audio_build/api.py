@@ -8,16 +8,19 @@ import os
 import re
 import shutil
 from collections.abc import Mapping
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, cast, get_args
 
 from audio_build import __version__
+from audio_build.assist import Draft, Review
+from audio_build.assist import draft as _draft
+from audio_build.assist import review as _review
 from audio_build.config import AppConfig, load_config
 from audio_build.core.audio import AudioInfo, probe_audio
 from audio_build.core.generate import generate as _generate
-from audio_build.core.generate import save
+from audio_build.core.generate import save, shared_budget
 from audio_build.core.paths import OutputRoot, sidecar_path
 from audio_build.core.post import finish
 from audio_build.core.router import provider_infos
@@ -168,6 +171,50 @@ def generate(
         config=session.config,
         ledger=session.ledger,
     )
+
+
+def draft(
+    session: Session,
+    ask: str,
+    *,
+    kind: str = "song",
+    instrumental: bool | None = None,
+    transport: Any = None,
+) -> Draft:
+    """Expand a short ask into a Lyria prompt. One paid call; nothing is generated."""
+    return _draft(
+        ask,
+        _assist_ctx(session),
+        kind=kind,
+        instrumental=instrumental,
+        ledger=session.ledger,
+        transport=transport,
+    )
+
+
+def review(
+    session: Session,
+    path: Path | str,
+    request: str,
+    *,
+    loopable: bool = False,
+    transport: Any = None,
+) -> Review:
+    """Have Gemini listen to a file and score it against the request. One paid call."""
+    return _review(
+        _input_file(path),
+        request,
+        _assist_ctx(session),
+        loopable=loopable,
+        ledger=session.ledger,
+        transport=transport,
+    )
+
+
+def _assist_ctx(session: Session) -> RunContext:
+    """The paid helpers count against the same per-process call budget as generation."""
+    budget = session.ctx.budget or shared_budget(session.config)
+    return replace(session.ctx, budget=budget)
 
 
 def probe(path: Path | str) -> ProbeResult:

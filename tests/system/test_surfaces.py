@@ -32,6 +32,8 @@ TOOLS = {
     "probe_audio",
     "list_audio_providers",
     "audio_usage",
+    "draft_music_prompt",
+    "review_audio",
 }
 SECRET = "sk-test-do-not-leak-123456"
 
@@ -162,6 +164,7 @@ async def test_mcp_inputs_are_confined_to_the_root(tmp_path):
         ("probe_audio", {"path": str(outside)}),
         ("process_audio", {"path": "../private.wav"}),
         ("probe_audio", {"path": "link.wav"}),
+        ("review_audio", {"path": "../private.wav", "request": "x"}),
         ("generate_audio", {"kind": "sfx", "prompt": "x", "images": [str(outside)]}),
     ]
     async with Client(build_server(lambda: s)) as client:
@@ -310,3 +313,36 @@ async def test_s2_sfx_routes_to_procedural_over_stdio(tmp_path):
         refused = await client.call_tool("generate_audio", {"kind": "sfx", "prompt": "dog bark"})
         assert refused.structured_content["code"] == "unsupported_capability"
         assert "coin" in refused.structured_content["hint"]
+
+
+def test_draft_and_review_commands(cli, tmp_path, monkeypatch):
+    from audio_build.assist import Draft, Review, Section
+
+    seen = {}
+
+    def fake_draft(ask, ctx, **options):
+        seen["draft"] = (ask, options["kind"], options["instrumental"])
+        return Draft("a theme", 90, "A minor", ("x",), (Section("0:00", "intro"),), None, "m")
+
+    def fake_review(path, request, ctx, **options):
+        seen["review"] = (path.name, request, options["loopable"])
+        return Review(4, True, False, False, ("quiet",), "fine", "m")
+
+    monkeypatch.setattr(api, "_draft", fake_draft)
+    monkeypatch.setattr(api, "_review", fake_review)
+    code, drafted = cli("draft", "boss fight", "--kind", "music", "--instrumental")
+    assert code == 0 and drafted["bpm"] == 90
+    assert seen["draft"] == ("boss fight", "music", True)
+
+    code, made = cli("sfx", "soft UI click", "--provider", "fake", "--duration", "1")
+    path = made["results"][0]["path"]
+    code, reviewed = cli("review", path, "a click", "--loopable")
+    assert code == 0 and reviewed["score"] == 4
+    assert seen["review"] == (Path(path).name, "a click", True)
+    code, missing = cli("review", str(tmp_path / "nope.wav"), "x")
+    assert code != 0 and missing["code"]
+
+
+def test_draft_and_review_need_a_key(cli, tmp_path):
+    code, error = cli("draft", "boss fight")
+    assert code != 0 and error["code"] == "missing_credential"

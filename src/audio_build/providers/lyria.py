@@ -7,12 +7,9 @@ from contextlib import AbstractAsyncContextManager
 from dataclasses import replace
 from typing import Any
 
-from google import genai
-
 from audio_build.core.images import load_image
 from audio_build.core.post import tail
 from audio_build.errors import (
-    AudioBuildError,
     ContentFiltered,
     ProviderError,
     Unsupported,
@@ -26,16 +23,15 @@ from audio_build.models import (
     Health,
     RawAudio,
 )
-from audio_build.providers.base import LiveSession, RunContext, error_for_status
+from audio_build.providers._gemini import KEY, make_client, map_error
+from audio_build.providers.base import LiveSession, RunContext
 
-KEY = "GEMINI_API_KEY"
 SONG = "lyria-3.5"
 CLIP = "lyria-3-clip-preview"
 PRICE_USD = {SONG: 0.08, CLIP: 0.04}  # list price per request, read 2026-12-10
 STINGER_S = (1.0, 15.0)
 _DEFAULT_STINGER_S = 5.0
 _MAX_IMAGES = 10
-_FILTER_CODES = {"recitation", "prohibited_content"}
 _FORMATS: dict[str, AudioFormat] = {"audio/wav": "wav", "audio/mpeg": "mp3"}
 
 
@@ -100,7 +96,7 @@ class LyriaProvider:
     def generate(self, req: AudioRequest, ctx: RunContext) -> list[RawAudio]:
         self.validate(req)
         key = ctx.secrets.get(KEY, provider=self.id).reveal()
-        client = genai.Client(api_key=key, vertexai=False, http_options=self._http_options())
+        client = make_client(key, self._transport)
         body = self._body(req)
         results: list[RawAudio] = []
         filtered: list[str] = []
@@ -112,7 +108,7 @@ class LyriaProvider:
                 response: Any = client.interactions.create(timeout=ctx.http_timeout_s, **body)
                 item = self._parse(req, response)
             except Exception as exc:  # the SDK boundary
-                error = self._error(exc, ctx)
+                error = map_error(exc, ctx, provider=self.id)
                 if isinstance(error, ContentFiltered):
                     blocked = error
                     filtered.append(error.message)
@@ -145,15 +141,6 @@ class LyriaProvider:
 
     def _model(self, req: AudioRequest) -> str:
         return req.model or self._caps.models[req.spec.kind][0]
-
-    def _http_options(self) -> Any:
-        options: dict[str, Any] = {
-            "api_version": "v1beta",  # Lyria is not on v1
-            "retry_options": {"attempts": 1},  # an SDK retry could bill twice
-        }
-        if self._transport is not None:
-            options["client_args"] = {"transport": self._transport}
-        return options
 
     def _body(self, req: AudioRequest) -> dict[str, Any]:
         spec = req.spec
@@ -210,29 +197,6 @@ class LyriaProvider:
             channels=None,
             lyrics=_lyrics(response.output_text),
             provider_meta={"note": note} if note else {},
-        )
-
-    def _error(self, exc: Exception, ctx: RunContext) -> AudioBuildError:
-        if isinstance(exc, AudioBuildError):
-            return exc
-        status = getattr(exc, "status_code", None) or getattr(exc, "code", None)
-        body = getattr(exc, "body", None)
-        detail = body.get("error") if isinstance(body, dict) else None
-        detail = detail if isinstance(detail, dict) else {}
-        message = ctx.secrets.redact(str(detail.get("message") or exc))[:500]
-        if status == 400 and detail.get("code") in _FILTER_CODES:
-            return ContentFiltered(
-                f"lyria blocked the request ({detail['code']}): {message}",
-                hint="Reword the prompt; the filter also blocks some original ones",
-                provider=self.id,
-            )
-        if isinstance(status, int):
-            return error_for_status(status, message, provider=self.id, secrets=ctx.secrets)
-        # A timeout or dropped connection may follow a billed generation: no automatic retry.
-        return ProviderError(
-            f"lyria request failed ({type(exc).__name__}): {message}",
-            hint="It may still have been billed; check AI Studio before retrying",
-            provider=self.id,
         )
 
 

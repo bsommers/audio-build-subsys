@@ -5,7 +5,7 @@ next: `./scripts/verify.sh`
 
 # Checkpoint — audio-build — 2026-12-11
 
-**Status:** IN PROGRESS — needs resume (Tasks 2–7, 9, 13 complete; Task 1 spikes done except Vertex; next is Task 11)
+**Status:** IN PROGRESS — needs resume (Tasks 1–7, 9, 10, 13 complete; Task 1 spikes done except Vertex; next is Task 11)
 
 - **Repo / Branch:** `origin` → https://github.com/bsommers/audio-build-subsys (public), branch `main`
 - **Python / Toolchain:** Python `3.13.7` via `uv` (`.python-version = 3.13`, `.venv/` synced with `uv sync --python 3.13 --group dev`), `ffmpeg` and `gcloud` available on PATH.
@@ -28,6 +28,8 @@ next: `./scripts/verify.sh`
 - **Task 13 (procedural sfx):** `providers/procedural.py`, 8 presets, default route for `sfx`; golden hashes in `tests/fixtures/procedural/`. `./scripts/verify.sh` → **236 passed, 7 skipped, 1 deselected**. Nobody has listened to the presets yet.
 
 - **Task 6 (lyria):** `providers/lyria.py`, `post.tail` (stinger), registered; `./scripts/verify.sh` → **264 passed, 7 skipped, 4 deselected**. `tests/conftest.py` hides the real key and HOME from all non-live tests. One real stinger made through the CLI ($0.04). `tests/live/test_lyria_live.py` (LV1–LV3, ~$0.16) not yet run.
+
+- **Task 10 (assist + gemini-tts):** `assist/{draft,review}.py`, `providers/{_gemini,gemini_tts}.py`, `schemas/{draft,review}.v1.json`; CLI `draft`/`review`, MCP `draft_music_prompt`/`review_audio`. `./scripts/verify.sh` → **318 passed, 7 skipped, 6 deselected**. Not run live: `tests/live/test_speech_assist_live.py` (LV6, LV8, a few cents; needs a go-ahead). `generate(draft=True/review=True)` still refused until Task 11. Assist cost is recorded as unknown.
 
 ## Open
 - **Task 1:** Gemini spikes done 2026-12-10 (`research.md` "Live spike results"). Left: Vertex (needs ADC and a project) and the owner's real credit amount/expiry from AI Studio.

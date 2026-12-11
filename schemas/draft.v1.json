@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://audio-build.local/schemas/draft.v1.json",
+  "title": "Draft v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "prompt", "bpm", "key", "tags", "sections", "lyrics", "model"],
+  "properties": {
+    "schema": { "const": 1 },
+    "prompt": { "type": "string", "minLength": 1, "maxLength": 4000 },
+    "bpm": { "type": ["integer", "null"], "minimum": 40, "maximum": 240 },
+    "key": { "type": ["string", "null"] },
+    "tags": { "type": "array", "items": { "type": "string" } },
+    "sections": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["time", "text"],
+        "properties": { "time": { "type": "string" }, "text": { "type": "string" } }
+      }
+    },
+    "lyrics": { "type": ["string", "null"] },
+    "model": { "type": "string", "minLength": 1 }
+  }
+}

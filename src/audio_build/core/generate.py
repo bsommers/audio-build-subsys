@@ -55,7 +55,7 @@ def generate(
     config = config or load_config()
     registry = registry or default_registry()
     ctx = ctx or RunContext(secrets=SecretSource())
-    budget = ctx.budget or _shared_budget(config)
+    budget = ctx.budget or shared_budget(config)
     ledger = ledger or UsageLedger()
 
     _refuse_unimplemented(req)
@@ -146,7 +146,7 @@ def generate(
     return results
 
 
-def _shared_budget(config: AppConfig) -> Budget:
+def shared_budget(config: AppConfig) -> Budget:
     """One call budget per process, so a looping agent cannot reset it (G6)."""
     global _process_budget
     if _process_budget is None:

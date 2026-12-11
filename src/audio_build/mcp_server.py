@@ -159,6 +159,31 @@ def build_server(session_factory: Callable[[], api.Session]) -> MCPServer:
 
         return await call(work)
 
+    @server.tool(annotations=ToolAnnotations(open_world_hint=True))
+    async def draft_music_prompt(
+        ask: str, kind: Kind = "song", instrumental: bool | None = None
+    ) -> CallToolResult:
+        """Expand a short idea into a full music prompt, tempo, key, sections and lyrics.
+
+        One small paid Gemini call. Nothing is generated: show the draft to the user, then pass
+        the parts you keep to generate_audio.
+        """
+        return await call(
+            lambda s: api.draft(s, ask, kind=kind, instrumental=instrumental).to_json()
+        )
+
+    @server.tool(annotations=ToolAnnotations(open_world_hint=True))
+    async def review_audio(path: str, request: str, loopable: bool = False) -> CallToolResult:
+        """Have Gemini listen to a file under the output root and judge it against `request`.
+
+        One small paid call. The 1-5 score is an opinion, not a measurement.
+        """
+        return await call(
+            lambda s: api.review(
+                s, api.confined(s.root, path), request, loopable=loopable
+            ).to_json()
+        )
+
     @server.tool(annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False))
     async def probe_audio(path: str) -> CallToolResult:
         """Measure an audio file under the output root: duration, rate, peak, clipping, origin."""

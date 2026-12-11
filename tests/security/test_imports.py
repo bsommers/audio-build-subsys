@@ -13,11 +13,8 @@ SRC_ROOT = Path(__file__).resolve().parents[2] / "src" / "audio_build"
 # G2: Vendor SDKs / HTTP clients / audio device libraries are isolated to their modules.
 VENDOR_MODULE_ALLOWLIST: dict[str, set[str]] = {
     "google": {
-        "providers/lyria.py",
+        "providers/_gemini.py",  # the one shared Gemini client, imported lazily
         "providers/lyria_vertex.py",
-        "providers/gemini_tts.py",
-        "assist/draft.py",
-        "assist/review.py",
     },
     "httpx": set(),
     "httpx2": set(),

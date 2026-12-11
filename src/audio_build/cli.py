@@ -70,6 +70,14 @@ def build_parser() -> argparse.ArgumentParser:
     process.add_argument("file")
     probe = commands.add_parser("probe", parents=[common], help="measure a file")
     probe.add_argument("file")
+    draft = commands.add_parser("draft", parents=[common], help="draft a Lyria prompt (paid)")
+    draft.add_argument("ask")
+    draft.add_argument("--kind", default="song", choices=_KINDS)
+    draft.add_argument("--instrumental", action="store_true", default=None)
+    review = commands.add_parser("review", parents=[common], help="judge a file (paid)")
+    review.add_argument("file")
+    review.add_argument("request", help="what the audio was meant to be")
+    review.add_argument("--loopable", action="store_true")
     commands.add_parser("providers", parents=[common], help="list providers")
     commands.add_parser("doctor", parents=[common], help="check the local setup")
     usage = commands.add_parser("usage", parents=[common], help="spend this month")
@@ -83,6 +91,14 @@ def run(args: argparse.Namespace, session: api.Session) -> dict[str, Any]:
     command = args.command
     if command == "probe":
         return api.probe(args.file).to_json()
+    if command == "draft":
+        return api.draft(
+            session, args.ask, kind=args.kind, instrumental=args.instrumental
+        ).to_json()
+    if command == "review":
+        return api.review(
+            session, args.file, args.request, loopable=args.loopable
+        ).to_json()
     if command == "providers":
         return api.providers_json(session)
     if command == "doctor":
@@ -152,6 +168,10 @@ def _human(command: str, data: dict[str, Any]) -> str:
             lines.append(f"{item['id']}: {state} ({', '.join(item['kinds']) or 'no kinds'})")
         lines += [f"! {problem}" for problem in data.get("problems", [])]
         return "\n".join(lines)
+    if command == "draft":
+        return _describe_draft(data)
+    if command == "review":
+        return _describe_review(data)
     if command == "usage":
         head = (
             f"{data['month']}: ${data['usd']:.2f} of ${data['allowance_usd']:.2f}, "
@@ -159,6 +179,25 @@ def _human(command: str, data: dict[str, Any]) -> str:
         )
         return "\n".join([head, *(f"! {warning}" for warning in data["warnings"])])
     return "\n".join(f"wrote {path}" for path in data["written"])
+
+
+def _describe_draft(data: dict[str, Any]) -> str:
+    lines = [data["prompt"]]
+    facts = [f"{n}: {data[n]}" for n in ("bpm", "key") if data[n]]
+    if data["tags"]:
+        facts.append("tags: " + ", ".join(data["tags"]))
+    lines += [", ".join(facts)] if facts else []
+    lines += [f"[{s['time']}] {s['text']}" for s in data["sections"]]
+    if data["lyrics"]:
+        lines += ["", data["lyrics"]]
+    return "\n".join(lines)
+
+
+def _describe_review(data: dict[str, Any]) -> str:
+    verdict = "matches" if data["matches"] else "does not match"
+    lines = [f"score {data['score']}/5, {verdict}: {data['summary']}"]
+    lines += [f"  - {issue}" for issue in data["issues"]]
+    return "\n".join(lines)
 
 
 def _describe(item: dict[str, Any]) -> str:
