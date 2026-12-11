@@ -39,6 +39,8 @@ next: `./scripts/verify.sh`
 ## State
 - Working tree clean after this commit; no background jobs. Cost note: no paid API calls have been made.
 
+- 2026-12-10: owner asked for the credentials file; `~/.config/audio-build/credentials.toml` (0600) created with an empty `GEMINI_API_KEY` for the owner to fill in. Check presence without printing it: `uv run python -c "from audio_build.secrets import SecretSource as S; print(S().has('GEMINI_API_KEY'))"`. The env var alone does not show it.
+
 ## Next steps (exact commands, in order)
 1. `./scripts/verify.sh` → expect 236 passed, 7 skipped, 1 deselected (baseline)
 2. With `GEMINI_API_KEY`: Task 1 live spikes (incl. omni-sfx), then Task 6 (`providers/lyria.py`). Without it: Task 11 (build/manifest + lock, S5).
