@@ -509,6 +509,7 @@ L1–L3 and L5–L10 tested the live engine and are dropped with it.
 | LV3 | lyria-3.5 + 1 image | LV4 | dropped (lyria-live) |
 | LV5 | lyria-vertex one track | LV6 | gemini-tts one voice line |
 | LV7 | dropped (flow-music) | LV8 | assist.draft + assist.review on LV2 output |
+| LV9 | omni-sfx spike: 5 effects, audio extracted (Task 1) | | |
 
 ---
 
@@ -523,6 +524,11 @@ Each task starts from failing tests, ends with `scripts/verify.sh` green, and is
 - [ ] **lyria:** the Python WAV request shape; whether `output_audio.data` is `str` or `bytes`; error
   shapes for filtered and 429; real song length and latency; does a 30 s clip trim cleanly into a
   stinger. (~4 generations)
+- [ ] **omni-sfx** (owner-approved 2026-12-10): can `gemini-omni-1.2-flash` serve realistic foley? Generate
+  5 effects (door slam, footsteps on gravel, glass break, rain loop, UI whoosh), extract the audio with
+  ffmpeg, and record: unwanted music/voice/ambience, clipping, sample rate, shortest duration, latency
+  and real cost per effect. The owner listens and decides whether an `sfx` provider is added; none is
+  planned until then. (LV9)
 - [ ] **gemini-tts:** current TTS model ids, voices, multi-speaker support, formats, pricing.
 - [ ] **assist:** best Gemini model for prompt drafting; audio-understanding input limits for review.
 - [ ] **lyria-vertex:** model id, region, ADC auth, and whether Ultra credits apply to Vertex billing.
@@ -635,8 +641,9 @@ named reasons. The test count is recorded after Task 2 and must never drop.
 
 ## 9. Open decisions
 
-1. **Foley/realistic SFX:** Google has no SFX model. v1 uses the offline `procedural` synth and Lyria
-   stingers. Add ElevenLabs later only if those fall short.
+1. **Foley/realistic SFX:** Google has no audio-only SFX model. v1 uses the offline `procedural` synth and
+   Lyria stingers. The Task 1 omni-sfx spike decides whether Omni video audio can cover foley; ElevenLabs
+   stays the later option.
 
 Settled (2026-12-06): Google tools first (Lyria, AI Studio Gemini for TTS, draft and review);
 non-Google providers deferred; speech is in v1 via `gemini-tts`. Settled (2026-12-10): Lyria RealTime
