@@ -42,6 +42,17 @@ next: `./scripts/verify.sh`
 - Key is in `~/.config/audio-build/credentials.toml`; never print it. `.venv` synced with `--group dev --extra lyria`.
 - Paid calls so far: about $1.30 (estimate from list prices). No background jobs.
 
+## Dead ends and gotchas (learned 2026-12-10/11)
+- Gemini audio models exist only on API `v1beta`; the SDK default `v1` returns 404.
+- SDK default retries (5 attempts, incl. timeouts) can double-bill: the provider sets `attempts: 1`.
+- The `recitation` filter blocks some ordinary prompts; both filter codes map to `ContentFiltered`.
+- `google-genai` 3.9 needs Python 3.11+: the extra and dev group carry a marker; the package stays 3.10+.
+- Full verify also passed on a second Linux machine (264 passed).
+
+## Authorizations
+- Standing: commit and push straight to `main`, no PRs.
+- Live spending was approved step by step by the owner. The live tests LV1–LV3 (~$0.16) and any new paid calls need a fresh go-ahead.
+
 ## Next steps (exact commands, in order)
 1. `./scripts/verify.sh` → expect 264 passed, 7 skipped, 4 deselected (baseline)
 2. Task 11 (build/manifest + lock, S5, plan/build surfaces), or Task 10 (assist + gemini-tts) if speech matters more to the owner.
