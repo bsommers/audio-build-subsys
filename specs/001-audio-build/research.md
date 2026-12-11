@@ -104,3 +104,18 @@ v1. The findings below are kept as the record of why.
   - **Billing:** Charged only on HTTP `200 OK` (safety-filtered calls unbilled). Claimed AI Studio promotional Cloud credits offset Vertex AI usage when linked to the same GCP billing account.
 - **Pending live API spike (requires GCP ADC + project):**
   - Verify `gcloud auth application-default login`, project ID, region availability, and credit application.
+
+---
+
+## Google audio options after the drops (web-checked 2026-12-10)
+
+Sources: `aistudio.google.com/docs/{models,pricing,music-generation,changelog,deprecations,omni}`.
+Some details came from page summaries, not verbatim text; confirm in the Task 1 spikes.
+
+| Need | Google option | Notes |
+|---|---|---|
+| Songs, music | `lyria-3.5` (GA, $0.08/song), `lyria-3-clip-preview` (30 s, $0.04) | No free tier; no shutdown announced |
+| Speech | `gemini-3.8-flash-tts`, `gemini-3.8-flash-lite-tts` (GA) | Audio output price doubles 2027-01-01. The 2.5 and 3.1 preview TTS models shut down 2026-12-18: do not use them |
+| Sound effects, foley | No audio-only model. `gemini-omni-1.2-flash` makes video with a native audio track (about $0.07/s, up to 15 s) | **Untested idea:** generate, then extract the audio with ffmpeg |
+| Real-time music | None after 2026-12-15 | `gemini-4-live` is conversational voice, not music |
+| Flow Music | No official API | Manual use of the web app; downloaded files can go through post-processing |
