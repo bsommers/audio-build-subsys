@@ -1,0 +1,33 @@
+# A paid build with Google's models (needs GEMINI_API_KEY). Always plan first:
+#   audio-build plan examples/audio.toml
+# Re-running a build makes only what changed; the lock file records what was built.
+schema = 1
+output_root = "assets/audio"
+max_cost_usd = 5.00          # the build refuses to start if the estimate is higher
+
+[defaults]
+fmt = "ogg"                  # needs ffmpeg
+loudness_lufs = -16
+
+[[asset]]
+id = "menu_theme"
+kind = "music"
+prompt = "Warm orchestral menu theme in D major, gentle strings, loopable"
+bpm = 90
+loopable = true
+out = "music/menu_theme"
+
+[[asset]]
+id = "level_complete"
+kind = "stinger"
+prompt = "A bright original chiptune level-complete jingle ending on a held final chord"
+duration_s = 4
+out = "music/level_complete"
+
+[[asset]]
+id = "welcome_line"
+kind = "speech"
+prompt = "Say warmly and calmly"
+script = "Welcome back. Your world is ready."
+voice = "Kore"
+out = "voice/welcome"

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 
@@ -105,3 +106,20 @@ class StreamStalled(AudioBuildError):
 class BudgetExceeded(AudioBuildError):
     default_code = "budget_exceeded"
     exit_code = 7
+
+
+def error_json(exc: BaseException, redact: Callable[[str], str]) -> dict[str, Any]:
+    """Any failure as an error.v1 object, with `redact` applied to its text."""
+    if isinstance(exc, AudioBuildError):
+        data = exc.to_dict()
+    else:
+        data = {
+            "code": "internal_error",
+            "message": f"{type(exc).__name__}: {exc}",
+            "hint": None,
+            "provider": None,
+        }
+    for key in ("message", "hint"):
+        if data[key] is not None:
+            data[key] = redact(data[key])
+    return data

@@ -25,7 +25,7 @@ class OutputRoot:
         Creates missing parent directories. Raises before touching disk if the target
         would leave the root.
         """
-        _check_relative(rel)
+        check_relative(rel)
         if fmt not in VALID_FORMATS:
             raise ValidationError(f"Unsupported format: {fmt!r}")
         pure = PurePath(rel)
@@ -51,7 +51,7 @@ class OutputRoot:
         return real
 
 
-def _check_relative(rel: str) -> None:
+def check_relative(rel: str) -> None:
     if not rel.strip() or "\x00" in rel:
         raise ValidationError("Output path must be non-empty and contain no NUL bytes")
     if len(rel) > MAX_PATH_CHARS:

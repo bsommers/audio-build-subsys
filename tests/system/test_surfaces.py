@@ -32,6 +32,8 @@ TOOLS = {
     "probe_audio",
     "list_audio_providers",
     "audio_usage",
+    "plan_audio_build",
+    "run_audio_build",
     "draft_music_prompt",
     "review_audio",
 }
@@ -346,3 +348,32 @@ def test_draft_and_review_commands(cli, tmp_path, monkeypatch):
 def test_draft_and_review_need_a_key(cli, tmp_path):
     code, error = cli("draft", "boss fight")
     assert code != 0 and error["code"] == "missing_credential"
+
+
+async def test_s5_run_audio_build_needs_confirm(tmp_path):
+    fake = FakeProvider()
+    s = session(tmp_path, provider=fake)
+    s.root.mkdir()
+    (s.root / "audio.toml").write_text(
+        'schema = 1\noutput_root = "out"\n[defaults]\nprovider = "fake"\n'
+        '[[asset]]\nid = "a"\nkind = "music"\nprompt = "calm"\n'
+    )
+    async with Client(build_server(lambda: s)) as client:
+        planned = await client.call_tool("plan_audio_build", {"manifest": "audio.toml"})
+        assert planned.structured_content["to_build"] == 1
+        asked = await client.call_tool("run_audio_build", {"manifest": "audio.toml"})
+        assert asked.structured_content["confirmed"] is False
+        assert asked.structured_content["to_build"] == 1 and fake.calls == 0
+        done = await client.call_tool(
+            "run_audio_build", {"manifest": "audio.toml", "confirm": True}
+        )
+        assert done.structured_content["built"] == 1 and fake.calls == 1
+        again = await client.call_tool(
+            "run_audio_build", {"manifest": "audio.toml", "confirm": True}
+        )
+        assert again.structured_content["skipped"] == 1 and fake.calls == 1
+        outside = tmp_path / "elsewhere.toml"
+        outside.write_text("schema = 1\n")
+        for tool in ("plan_audio_build", "run_audio_build"):
+            reply = await client.call_tool(tool, {"manifest": str(outside), "confirm": True})
+            assert reply.structured_content["code"] == "path_escape", tool

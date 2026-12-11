@@ -591,6 +591,15 @@ From the Task 1 spikes (`research.md`): use API `v1beta`, SDK retries off, `stor
 
 ### Task 11: Build/plan + manifest + lock
 **Files:** `core/build.py`, `examples/{audio,game-sfx}.toml`; B1–B12, X5
+- [x] Done 2026-12-11; `./scripts/verify.sh` → 358 passed. `plan`/`build` on the library (`api.plan`/`api.build`),
+  CLI (`plan`, `build`; exit 5 when an asset failed) and MCP (`plan_audio_build`, `run_audio_build`
+  with `confirm`, S5).
+- Manifest: asset keys are the `AudioSpec` and `OutputSpec` fields plus `provider`, `model`, `out`,
+  `fmt`, `max_cost_usd`; `[defaults]` and `[defaults.<kind>]` merge under each asset. `draft` and
+  `review` are not manifest keys yet. `output_root` and `images` must stay inside the manifest folder.
+- The lock (`<output_root>/audio.lock.json`) is rewritten whole and atomically after each asset. A
+  rebuild replaces only files the lock lists; any other existing file fails that asset. A cost cap
+  with an unknown cost refuses the build. Ctrl-C stops queued assets from starting.
 
 ### Task 12: dropped (`flow-music`)
 

@@ -7,7 +7,7 @@ import json
 import os
 import re
 import shutil
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime, timezone
 from pathlib import Path
@@ -18,7 +18,9 @@ from audio_build.assist import Draft, Review
 from audio_build.assist import draft as _draft
 from audio_build.assist import review as _review
 from audio_build.config import AppConfig, load_config
+from audio_build.core import build as _build
 from audio_build.core.audio import AudioInfo, probe_audio
+from audio_build.core.build import BuildPlan, BuildReport
 from audio_build.core.generate import generate as _generate
 from audio_build.core.generate import save, shared_budget
 from audio_build.core.paths import OutputRoot, sidecar_path
@@ -32,6 +34,7 @@ from audio_build.errors import (
     PostProcessError,
     ValidationError,
 )
+from audio_build.errors import error_json as _error_json
 from audio_build.models import (
     VALID_FORMATS,
     VALID_KINDS,
@@ -105,19 +108,7 @@ def dumps(payload: Mapping[str, Any]) -> str:
 
 def error_json(exc: Exception, secrets: SecretSource) -> dict[str, Any]:
     """Any failure as an error.v1 object with secrets removed."""
-    if isinstance(exc, AudioBuildError):
-        data = exc.to_dict()
-    else:
-        data = {
-            "code": "internal_error",
-            "message": f"{type(exc).__name__}: {exc}",
-            "hint": None,
-            "provider": None,
-        }
-    for key in ("message", "hint"):
-        if data[key] is not None:
-            data[key] = secrets.redact(data[key])
-    return data
+    return _error_json(exc, secrets.redact)
 
 
 def confined(root: Path, path: str) -> Path:
@@ -170,6 +161,53 @@ def generate(
         ctx=session.ctx,
         config=session.config,
         ledger=session.ledger,
+    )
+
+
+def plan(
+    session: Session,
+    manifest: Path | str,
+    *,
+    only: Sequence[str] = (),
+    force: bool = False,
+    max_cost_usd: float | None = None,
+    confine: bool = False,
+) -> BuildPlan:
+    """What a build would make and cost. Free. `confine` keeps it inside the session root."""
+    return _build.plan(
+        manifest,
+        registry=session.registry,
+        config=session.config,
+        ctx=session.ctx,
+        only=only,
+        force=force,
+        max_cost_usd=max_cost_usd,
+        confine_to=session.root if confine else None,
+    )
+
+
+def build(
+    session: Session,
+    manifest: Path | str,
+    *,
+    only: Sequence[str] = (),
+    force: bool = False,
+    jobs: int = 2,
+    max_cost_usd: float | None = None,
+    confine: bool = False,
+) -> BuildReport:
+    """Generate only what is out of date, then record it in the manifest's lock file."""
+    return _build.build(
+        manifest,
+        registry=session.registry,
+        config=session.config,
+        ctx=session.ctx,
+        ledger=session.ledger,
+        only=only,
+        force=force,
+        jobs=jobs,
+        max_cost_usd=max_cost_usd,
+        confine_to=session.root if confine else None,
     )
 
 

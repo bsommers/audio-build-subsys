@@ -159,6 +159,51 @@ def build_server(session_factory: Callable[[], api.Session]) -> MCPServer:
 
         return await call(work)
 
+    @server.tool(annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False))
+    async def plan_audio_build(
+        manifest: str, only: list[str] | None = None, force: bool = False
+    ) -> CallToolResult:
+        """Show what building an audio.toml manifest would make, and what it would cost. Free.
+
+        Lists each asset as build, skip (up to date) or blocked, with the provider and an
+        estimated cost. Call this before run_audio_build.
+        """
+        return await call(
+            lambda s: api.plan(
+                s, api.confined(s.root, manifest), only=only or (), force=force, confine=True
+            ).to_json()
+        )
+
+    @server.tool(annotations=ToolAnnotations(destructive_hint=True, open_world_hint=True))
+    async def run_audio_build(
+        manifest: str,
+        confirm: bool = False,
+        only: list[str] | None = None,
+        force: bool = False,
+        max_cost_usd: float | None = None,
+    ) -> CallToolResult:
+        """Build an audio.toml manifest: generate only the assets that are out of date.
+
+        This can cost money. Without `confirm=true` it only returns the plan and generates
+        nothing. Show the plan and its cost to the user, then call again with confirm=true.
+        Files are written under the manifest's output_root and tracked in audio.lock.json.
+        """
+
+        def work(session: api.Session) -> dict[str, Any]:
+            path = api.confined(session.root, manifest)
+            if not confirm:
+                shown = api.plan(
+                    session, path, only=only or (), force=force,
+                    max_cost_usd=max_cost_usd, confine=True,
+                ).to_json()  # fmt: skip
+                return {**shown, "confirmed": False, "next": "Call again with confirm=true"}
+            return api.build(
+                session, path, only=only or (), force=force,
+                max_cost_usd=max_cost_usd, confine=True,
+            ).to_json()  # fmt: skip
+
+        return await call(work)
+
     @server.tool(annotations=ToolAnnotations(open_world_hint=True))
     async def draft_music_prompt(
         ask: str, kind: Kind = "song", instrumental: bool | None = None

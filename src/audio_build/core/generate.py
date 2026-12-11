@@ -164,15 +164,20 @@ def _refuse_unimplemented(req: AudioRequest) -> None:
         raise Unsupported(f"Not available yet: {', '.join(names)}")
 
 
+def target_names(out_path: str, variations: int) -> list[str]:
+    """The relative output names for a request: `a.wav`, or `a_1.wav` ... for variations."""
+    if variations == 1:
+        return [out_path]
+    if out_path.endswith(("/", os.sep)):
+        raise ValidationError(f"Output path must name a file: {out_path!r}")
+    base, ext = os.path.splitext(out_path)
+    return [f"{base}_{index}{ext}" for index in range(1, variations + 1)]
+
+
 def _targets(req: AudioRequest, root: OutputRoot) -> list[Path]:
     """Resolve every output and its sidecar before spending, so a clash costs nothing."""
-    out, count = req.out, req.spec.variations
-    names = [out.path]
-    if count > 1:
-        if out.path.endswith(("/", os.sep)):
-            raise ValidationError(f"Output path must name a file: {out.path!r}")
-        base, ext = os.path.splitext(out.path)
-        names = [f"{base}_{index}{ext}" for index in range(1, count + 1)]
+    out = req.out
+    names = target_names(out.path, req.spec.variations)
     targets = [root.resolve(name, out.fmt, overwrite=out.overwrite) for name in names]
     for target in targets:
         if not out.overwrite and os.path.lexists(sidecar_path(target)):

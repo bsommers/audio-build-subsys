@@ -9,6 +9,7 @@ from collections.abc import Sequence
 from typing import Any, NoReturn
 
 from audio_build import __version__, api
+from audio_build.core.build import FAILED_EXIT_CODE
 from audio_build.errors import AudioBuildError, ValidationError
 from audio_build.models import VALID_FORMATS, VALID_KINDS
 from audio_build.secrets import SecretSource
@@ -70,6 +71,14 @@ def build_parser() -> argparse.ArgumentParser:
     process.add_argument("file")
     probe = commands.add_parser("probe", parents=[common], help="measure a file")
     probe.add_argument("file")
+    for name, summary in (("plan", "what a build would do (free)"), ("build", "build a manifest")):
+        sub = commands.add_parser(name, parents=[common], help=summary)
+        sub.add_argument("manifest")
+        sub.add_argument("--only", action="append", default=[], metavar="ID")
+        sub.add_argument("--force", action="store_true")
+        sub.add_argument("--max-cost", type=float, dest="max_cost_usd")
+        if name == "build":
+            sub.add_argument("--jobs", type=int, default=2)
     draft = commands.add_parser("draft", parents=[common], help="draft a Lyria prompt (paid)")
     draft.add_argument("ask")
     draft.add_argument("--kind", default="song", choices=_KINDS)
@@ -91,6 +100,19 @@ def run(args: argparse.Namespace, session: api.Session) -> dict[str, Any]:
     command = args.command
     if command == "probe":
         return api.probe(args.file).to_json()
+    if command == "plan":
+        return api.plan(
+            session, args.manifest, only=args.only, force=args.force, max_cost_usd=args.max_cost_usd
+        ).to_json()
+    if command == "build":
+        return api.build(
+            session,
+            args.manifest,
+            only=args.only,
+            force=args.force,
+            jobs=args.jobs,
+            max_cost_usd=args.max_cost_usd,
+        ).to_json()
     if command == "draft":
         return api.draft(
             session, args.ask, kind=args.kind, instrumental=args.instrumental
@@ -140,7 +162,7 @@ def main(argv: Sequence[str] | None = None, *, session: api.Session | None = Non
         print("interrupted", file=sys.stderr)
         return 130
     print(api.dumps(payload) if args.json else _human(args.command, payload))
-    return 0
+    return FAILED_EXIT_CODE if args.command == "build" and payload["failed"] else 0
 
 
 def _provider_opts(pairs: Sequence[str]) -> dict[str, Any]:
@@ -168,6 +190,8 @@ def _human(command: str, data: dict[str, Any]) -> str:
             lines.append(f"{item['id']}: {state} ({', '.join(item['kinds']) or 'no kinds'})")
         lines += [f"! {problem}" for problem in data.get("problems", [])]
         return "\n".join(lines)
+    if command in ("plan", "build"):
+        return _describe_build(command, data)
     if command == "draft":
         return _describe_draft(data)
     if command == "review":
@@ -179,6 +203,29 @@ def _human(command: str, data: dict[str, Any]) -> str:
         )
         return "\n".join([head, *(f"! {warning}" for warning in data["warnings"])])
     return "\n".join(f"wrote {path}" for path in data["written"])
+
+
+def _describe_build(command: str, data: dict[str, Any]) -> str:
+    lines = []
+    for asset in data["assets"]:
+        status = asset.get("status") or asset["action"]
+        detail = asset["reason"]
+        if command == "plan" and asset["cost"] is not None:
+            usd = asset["cost"]["usd"]
+            detail += f", {'cost unknown' if usd is None else f'about ${usd:.2f}'}"
+        lines.append(f"{status:8} {asset['id']}: {detail}")
+    if command == "plan":
+        lines.append(
+            f"{data['to_build']} to build, {data['up_to_date']} up to date, "
+            f"{data['blocked']} blocked; about ${data['estimated_usd']:.2f}"
+            + (f" (+{data['unknown_cost_assets']} unknown)" if data["unknown_cost_assets"] else "")
+        )
+    else:
+        lines.append(
+            f"{data['built']} built, {data['skipped']} skipped, {data['failed']} failed; "
+            f"about ${data['estimated_usd']:.2f}"
+        )
+    return "\n".join(lines)
 
 
 def _describe_draft(data: dict[str, Any]) -> str:

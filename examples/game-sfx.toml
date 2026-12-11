@@ -1,0 +1,31 @@
+# A free, offline build: the built-in synth makes every sound, so it needs no key.
+#   audio-build plan examples/game-sfx.toml
+#   audio-build build examples/game-sfx.toml
+schema = 1
+output_root = "game-sfx-out"
+
+[defaults]
+fmt = "wav"
+loudness_lufs = -16
+
+[[asset]]
+id = "coin"
+kind = "sfx"
+prompt = "coin pickup"
+provider_opts = { preset = "coin" }
+out = "sfx/coin"
+
+[[asset]]
+id = "jump"
+kind = "sfx"
+prompt = "player jump"
+provider_opts = { preset = "jump" }
+out = "sfx/jump"
+
+[[asset]]
+id = "click"
+kind = "sfx"
+prompt = "soft UI click"
+provider_opts = { preset = "click" }
+variations = 3            # click_1.wav, click_2.wav, click_3.wav
+out = "sfx/click"
