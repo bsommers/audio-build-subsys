@@ -277,7 +277,7 @@ def test_m3_audio_result_and_error_json_schemas() -> None:
         (NoAudioReturned("empty", provider="lyria"), 5),
         (ProviderError("rate limit", retryable=True, provider="lyria"), 5),
         (PostProcessError("no ffmpeg", code="ffmpeg_missing"), 5),
-        (StreamStalled("timeout", provider="lyria-live"), 6),
+        (StreamStalled("timeout", provider="lyria"), 6),
         (BudgetExceeded("cap hit"), 7),
     ]
     for err, expected_exit in errors:
@@ -384,10 +384,10 @@ def test_config_defaults_and_env_override(tmp_path: Path) -> None:
     cfg = load_config(tmp_path / "missing.toml", env={})
     assert isinstance(cfg, AppConfig)
     assert cfg.allowances.api_credits_usd == 100.0
-    assert cfg.allowances.flow_credits is None
     assert cfg.max_calls == 50
-    assert cfg.lyria_live_api_version == "v1beta"
-    assert cfg.providers["flow-music"].enabled is False
+    assert cfg.routing["ambience"] == ("lyria",)
+    assert cfg.routing["live"] == ()
+    assert not {"lyria-live", "flow-music"} & set(cfg.providers)
     assert cfg.providers["lyria"].enabled is True
     assert set(VALID_FORMATS) == {"wav", "mp3", "ogg", "flac"}
 

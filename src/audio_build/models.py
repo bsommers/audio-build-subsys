@@ -14,7 +14,7 @@ from audio_build.errors import ValidationError
 
 Kind = Literal["song", "music", "stinger", "sfx", "ambience", "speech", "live"]
 AudioFormat = Literal["wav", "mp3", "ogg", "flac"]
-AuthKind = Literal["none", "api_key", "adc", "bridge_token"]
+AuthKind = Literal["none", "api_key", "adc"]
 CostBasis = Literal["per_track", "per_second", "per_token", "free", "unknown"]
 MusicGenerationMode = Literal["QUALITY", "DIVERSITY", "VOCALIZATION"]
 
@@ -22,7 +22,7 @@ VALID_KINDS: frozenset[str] = frozenset(
     {"song", "music", "stinger", "sfx", "ambience", "speech", "live"}
 )
 VALID_FORMATS: frozenset[str] = frozenset({"wav", "mp3", "ogg", "flac"})
-VALID_AUTH_KINDS: frozenset[str] = frozenset({"none", "api_key", "adc", "bridge_token"})
+VALID_AUTH_KINDS: frozenset[str] = frozenset({"none", "api_key", "adc"})
 VALID_COST_BASES: frozenset[str] = frozenset(
     {"per_track", "per_second", "per_token", "free", "unknown"}
 )

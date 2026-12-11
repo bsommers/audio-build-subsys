@@ -23,11 +23,11 @@ DEFAULT_CONFIG_PATH = Path("~/.config/audio-build/config.toml")
 
 DEFAULT_ROUTING: Mapping[Kind, tuple[str, ...]] = MappingProxyType(
     {
-        "song": ("lyria", "flow-music"),
-        "music": ("lyria", "flow-music"),
+        "song": ("lyria",),
+        "music": ("lyria",),
         "stinger": ("lyria",),
-        "live": ("lyria-live",),
-        "ambience": ("lyria-live", "lyria"),
+        "live": (),  # reserved: no v1 provider
+        "ambience": ("lyria",),
         "speech": ("gemini-tts",),
         "sfx": ("procedural",),
     }
@@ -39,15 +39,10 @@ class AllowancesConfig:
     """Monthly Google AI Ultra allowance targets for usage tracking."""
 
     api_credits_usd: float = 100.0
-    flow_credits: float | None = None
 
     def __post_init__(self) -> None:
         if isinstance(self.api_credits_usd, bool) or self.api_credits_usd < 0:
             raise ValidationError("api_credits_usd must be >= 0")
-        if self.flow_credits is not None and (
-            isinstance(self.flow_credits, bool) or self.flow_credits < 0
-        ):
-            raise ValidationError("flow_credits must be >= 0")
 
 
 @dataclass(frozen=True)
@@ -71,8 +66,6 @@ class AppConfig:
         default_factory=lambda: MappingProxyType(
             {
                 "lyria": ProviderConfig(enabled=True),
-                "lyria-live": ProviderConfig(enabled=True),
-                "flow-music": ProviderConfig(enabled=False),
                 "gemini-tts": ProviderConfig(enabled=True),
                 "lyria-vertex": ProviderConfig(enabled=True),
                 "procedural": ProviderConfig(enabled=True),
@@ -81,7 +74,6 @@ class AppConfig:
         )
     )
     max_calls: int = 50
-    lyria_live_api_version: str = "v1beta"
 
     def __post_init__(self) -> None:
         if isinstance(self.max_calls, bool) or self.max_calls < 1:
@@ -119,17 +111,10 @@ def load_config(
         raise ValidationError("[allowances] in config must be a table")
     allowances = AllowancesConfig(
         api_credits_usd=float(raw_allowances.get("api_credits_usd", 100.0)),
-        flow_credits=(
-            float(raw_allowances["flow_credits"])
-            if raw_allowances.get("flow_credits") is not None
-            else None
-        ),
     )
 
     providers: dict[str, ProviderConfig] = {
         "lyria": ProviderConfig(enabled=True),
-        "lyria-live": ProviderConfig(enabled=True),
-        "flow-music": ProviderConfig(enabled=False),
         "gemini-tts": ProviderConfig(enabled=True),
         "lyria-vertex": ProviderConfig(enabled=True),
         "procedural": ProviderConfig(enabled=True),
@@ -141,8 +126,7 @@ def load_config(
     for pid, pdata in raw_providers.items():
         if not isinstance(pdata, Mapping):
             raise ValidationError(f"[providers.{pid}] must be a table")
-        default_enabled = pid != "flow-music"
-        enabled = bool(pdata.get("enabled", default_enabled))
+        enabled = bool(pdata.get("enabled", True))
         opts = {k: v for k, v in pdata.items() if k != "enabled"}
         providers[str(pid)] = ProviderConfig(enabled=enabled, options=opts)
 
@@ -156,11 +140,9 @@ def load_config(
                 f"AUDIO_BUILD_MAX_CALLS must be an integer, got {raw_max!r}"
             ) from exc
 
-    lyria_live_api_version = str(raw.get("lyria_live_api_version", "v1beta"))
     return AppConfig(
         routing=routing,
         allowances=allowances,
         providers=providers,
         max_calls=max_calls,
-        lyria_live_api_version=lyria_live_api_version,
     )

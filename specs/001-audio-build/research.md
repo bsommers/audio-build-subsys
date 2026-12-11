@@ -1,11 +1,14 @@
 # 001 — audio-build: Task 1 Provider Research & Spikes
 
 **Date:** 2026-12-09
-**Status:** Web research complete; live API spikes pending owner credentials (`GEMINI_API_KEY` / GCP ADC) and owner gate decisions.
+**Status:** Web research complete; owner gates resolved; live API spikes pending owner credentials (`GEMINI_API_KEY` / GCP ADC).
 
 ---
 
-## Owner Gates (Action Required Before Proceeding to Affected Tasks)
+## Owner Gates (Resolved 2026-12-10)
+
+**Decision:** both `lyria-live` (with the live engine and console) and `flow-music` are dropped from
+v1. The findings below are kept as the record of why.
 
 ### Gate 1: `lyria-live` (`models/lyria-realtime-exp`) Shutdown — Dec 15, 2026
 - **Finding (Web-verified 2026-12-09):** Official Google AI Studio / Gemini API release notes state that `lyria-realtime-exp`, the `BidiGenerateMusic` endpoint (Live Music API), and `live.music.connect` are **deprecated and shut down on December 15, 2026** — 6 days from today.

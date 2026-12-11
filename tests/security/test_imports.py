@@ -14,26 +14,23 @@ SRC_ROOT = Path(__file__).resolve().parents[2] / "src" / "audio_build"
 VENDOR_MODULE_ALLOWLIST: dict[str, set[str]] = {
     "google": {
         "providers/lyria.py",
-        "providers/lyria_live.py",
         "providers/lyria_vertex.py",
         "providers/gemini_tts.py",
         "assist/draft.py",
         "assist/review.py",
     },
-    "httpx": {"providers/flow_music.py"},
-    "httpx2": {"providers/flow_music.py"},
+    "httpx": set(),
+    "httpx2": set(),
     "requests": set(),
     "aiohttp": set(),
-    "sounddevice": {"sinks/sounddevice_sink.py"},
+    "sounddevice": set(),
     "pyaudio": set(),
     "elevenlabs": {"providers/elevenlabs.py"},
 }
 
 CONCRETE_PROVIDER_MODULES = {
     "lyria",
-    "lyria_live",
     "lyria_vertex",
-    "flow_music",
     "gemini_tts",
     "procedural",
     "fake",
