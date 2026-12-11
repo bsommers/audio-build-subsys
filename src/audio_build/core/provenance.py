@@ -53,6 +53,7 @@ def build_provenance(
     digest: str,
     cost: CostEstimate,
     timestamp: float,
+    post_chain: tuple[str, ...] = (),
 ) -> Provenance:
     return Provenance(
         provider=provider,
@@ -67,5 +68,5 @@ def build_provenance(
         watermark=caps.watermark,
         license_ref=caps.license_ref,
         tool_version=__version__,
-        post_chain=(),
+        post_chain=post_chain,
     )

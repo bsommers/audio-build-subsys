@@ -45,20 +45,27 @@ def probe_audio(path: Path) -> AudioInfo:
         return _probe_wav(path)
     if fmt not in VALID_FORMATS:
         raise _invalid(f"Unsupported audio file type: {path.name}")
+    with tempfile.TemporaryDirectory() as tmp:
+        decoded = Path(tmp) / "decoded.wav"
+        run_ffmpeg(path, decoded, ["-c:a", "pcm_s16le"])
+        return replace(_probe_wav(decoded), fmt=cast(AudioFormat, fmt))
+
+
+def run_ffmpeg(source: Path, target: Path, options: Sequence[str]) -> None:
+    """Convert `source` to `target`. Arguments are a list, never a shell string (X6)."""
     ffmpeg = shutil.which("ffmpeg")
     if ffmpeg is None:
         raise PostProcessError(
-            f"ffmpeg is required to read {fmt} files", code="ffmpeg_missing", hint="Install ffmpeg"
+            f"ffmpeg is required to convert {source.suffix.lstrip('.')} audio",
+            code="ffmpeg_missing",
+            hint="Install ffmpeg",
         )
-    with tempfile.TemporaryDirectory() as tmp:
-        decoded = Path(tmp) / "decoded.wav"
-        command = [ffmpeg, "-v", "error", "-nostdin", "-i", f"file:{path.resolve()}"]
-        command += ["-vn", "-c:a", "pcm_s16le", str(decoded)]
-        try:
-            subprocess.run(command, check=True, capture_output=True, timeout=_FFMPEG_TIMEOUT_S)
-        except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
-            raise _invalid(f"ffmpeg could not decode {path.name}") from exc
-        return replace(_probe_wav(decoded), fmt=cast(AudioFormat, fmt))
+    command = [ffmpeg, "-v", "error", "-nostdin", "-i", f"file:{source.resolve()}"]
+    command += ["-vn", *options, f"file:{target.resolve()}"]
+    try:
+        subprocess.run(command, check=True, capture_output=True, timeout=_FFMPEG_TIMEOUT_S)
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
+        raise _invalid(f"ffmpeg could not convert {source.name}") from exc
 
 
 def _invalid(message: str) -> PostProcessError:
@@ -67,7 +74,7 @@ def _invalid(message: str) -> PostProcessError:
 
 def _probe_wav(path: Path) -> AudioInfo:
     with path.open("rb") as handle:
-        tag, channels, rate, bits, size = _read_header(handle)
+        tag, channels, rate, bits, size = read_header(handle)
         frame = channels * bits // 8
         remaining = size - size % frame
         frames = remaining // frame
@@ -81,7 +88,7 @@ def _probe_wav(path: Path) -> AudioInfo:
             if not block:
                 raise _invalid("WAV data ended early")
             remaining -= len(block)
-            samples = _decode(block, tag, bits)
+            samples = decode_samples(block, tag, bits)
             block_peak = max(max(samples), -min(samples))
             peak = max(peak, block_peak)
             if clipped:
@@ -104,7 +111,7 @@ def _probe_wav(path: Path) -> AudioInfo:
     )
 
 
-def _read_header(handle: BinaryIO) -> tuple[int, int, int, int, int]:
+def read_header(handle: BinaryIO) -> tuple[int, int, int, int, int]:
     """Return (format tag, channels, rate, bits, data bytes), positioned at the data."""
     file_size = os.fstat(handle.fileno()).st_size
     riff = handle.read(12)
@@ -134,7 +141,7 @@ def _read_header(handle: BinaryIO) -> tuple[int, int, int, int, int]:
     raise _invalid("WAV file has no usable fmt/data chunks")
 
 
-def _decode(block: bytes, tag: int, bits: int) -> Sequence[float]:
+def decode_samples(block: bytes, tag: int, bits: int) -> Sequence[float]:
     """Decode little-endian samples to signed values at the source bit depth."""
     if tag == _PCM and bits == 8:
         return [value - 128 for value in block]

@@ -1,9 +1,11 @@
 """G1-G10: the generate pipeline, against the fake provider."""
 
+import io
 import json
 import logging
 import os
 import shutil
+import wave
 from dataclasses import replace
 from pathlib import Path
 from types import MappingProxyType
@@ -287,12 +289,6 @@ def test_secret_in_prompt_is_redacted_from_sidecar_and_result(tmp_path):
     [
         {"draft": True},
         {"review": True},
-        {"loopable": True},
-        {"out": {"loudness_lufs": -16}},
-        {"out": {"trim_silence": True}},
-        {"out": {"sample_rate": 44100}},
-        {"out": {"channels": 2}},
-        {"out": {"fmt": "ogg"}},
     ],
 )
 def test_unimplemented_processing_is_refused_not_ignored(tmp_path, kwargs):
@@ -326,3 +322,50 @@ def test_default_context_uses_a_process_wide_call_budget(tmp_path, monkeypatch):
     generate(request, root=tmp_path, config=config)
     with pytest.raises(BudgetExceeded):
         generate(replace(request, out=OutputSpec("b")), root=tmp_path, config=config)
+
+
+def test_pp7_post_processing_reaches_file_and_sidecar(tmp_path):
+    out = {"channels": 2, "loudness_lufs": -20}
+    (result,) = Run(tmp_path)(out=out, loopable=True, duration_s=3.0)
+    steps = [step.split(":")[0] for step in result.provenance.post_chain]
+    assert steps == ["channels", "loop_crossfade", "loudness"]
+    assert (result.channels, result.duration_s) == (2, pytest.approx(2.25, abs=0.01))
+    assert result.loudness_lufs == pytest.approx(-20, abs=0.5)
+    sidecar = json.loads(result.sidecar.read_text())
+    assert sidecar["provenance"]["post_chain"] == list(result.provenance.post_chain)
+    jsonschema.validate(sidecar, SCHEMA)
+
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg not installed")
+def test_provider_without_the_format_is_converted(tmp_path):
+    (result,) = Run(tmp_path)(out={"fmt": "ogg"})
+    assert result.path.suffix == ".ogg"
+    assert result.path.read_bytes().startswith(b"OggS")
+    assert result.provenance.post_chain == ("encode:ogg",)
+
+
+@pytest.mark.parametrize("out", [{"fmt": "ogg"}, {"sample_rate": 44100}])
+def test_pp5_processing_without_ffmpeg_fails_before_spending(tmp_path, monkeypatch, out):
+    monkeypatch.setattr(shutil, "which", lambda name: None)
+    run = Run(tmp_path)
+    with pytest.raises(PostProcessError) as error:
+        run(out=out)
+    assert error.value.code == "ffmpeg_missing"
+    assert run.provider.calls == 0
+
+
+def test_clipping_in_the_source_is_still_reported_after_normalizing(tmp_path):
+    class Clipped(FakeProvider):
+        def generate(self, req, ctx):
+            buffer = io.BytesIO()
+            with wave.open(buffer, "wb") as out:
+                out.setnchannels(1)
+                out.setsampwidth(2)
+                out.setframerate(22050)
+                out.writeframes((b"\xff\x7f" * 20 + b"\x01\x80" * 20) * 600)
+            return [RawAudio(data=buffer.getvalue(), fmt="wav", sample_rate=22050, channels=1)]
+
+    (result,) = Run(tmp_path, provider=Clipped())(out={"loudness_lufs": -23})
+    assert result.peak_dbfs < -1
+    assert result.clipped
+    assert "audio is clipped at full scale" in result.warnings

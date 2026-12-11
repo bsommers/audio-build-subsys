@@ -1,4 +1,4 @@
-"""Route, check, generate, measure and save. Everything that can fail does so before spending."""
+"""Route, check, generate, process and save. Refusals happen before spending."""
 
 from __future__ import annotations
 
@@ -12,10 +12,11 @@ from dataclasses import replace
 from pathlib import Path
 
 from audio_build.config import AppConfig, load_config
-from audio_build.core.audio import AudioInfo, probe_audio
+from audio_build.core.audio import probe_audio
 from audio_build.core.budget import Budget
 from audio_build.core.images import load_image
 from audio_build.core.paths import OutputRoot, atomic_write, sidecar_path
+from audio_build.core.post import PostResult, needs_processing, process
 from audio_build.core.provenance import build_provenance, request_sha256
 from audio_build.core.router import route
 from audio_build.core.usage import UsageLedger
@@ -28,6 +29,7 @@ from audio_build.errors import (
     ValidationError,
 )
 from audio_build.models import (
+    AudioFormat,
     AudioRequest,
     AudioResult,
     CostEstimate,
@@ -62,16 +64,14 @@ def generate(
     chosen = route(req, registry, config, ctx)
     provider = chosen.provider
     caps = provider.capabilities()
-    fmt = req.out.fmt
-    if fmt not in caps.formats:
-        raise Unsupported(
-            f"{provider.id} cannot produce {fmt}; conversion is not available yet",
-            hint=f"Use one of: {', '.join(sorted(caps.formats))}",
-            provider=provider.id,
-        )
-    if fmt != "wav" and shutil.which("ffmpeg") is None:
+    # The provider is asked for a format it has; post-processing converts the rest.
+    native: AudioFormat = req.out.fmt
+    if native not in caps.formats:
+        native = "wav" if "wav" in caps.formats else min(caps.formats)
+    needs_ffmpeg = {req.out.fmt, native} != {"wav"} or req.out.sample_rate is not None
+    if needs_ffmpeg and shutil.which("ffmpeg") is None:
         raise PostProcessError(
-            f"ffmpeg is required to measure {fmt} output",
+            f"ffmpeg is required for {req.out.fmt} output and resampling",
             code="ffmpeg_missing",
             hint="Install ffmpeg",
         )
@@ -82,7 +82,8 @@ def generate(
 
     estimate = provider.estimate(req)
     budget.check_and_reserve(estimate, max_cost_usd=req.max_cost_usd, calls=req.spec.variations)
-    raws = _call(provider, req, ctx, budget)
+    asked = replace(req, out=replace(req.out, fmt=native))
+    raws = _call(provider, asked, ctx, budget)
 
     warnings = [chosen.reason]
     if estimate.basis != "free":
@@ -96,12 +97,13 @@ def generate(
         raise NoAudioReturned(f"{provider.id} returned no audio", provider=provider.id)
     if len(usable) < len(targets):
         warnings.append(f"{provider.id} returned {len(usable)} of {len(targets)} variations")
-    measured = [(target, raw, _measure(raw, req, provider.id)) for target, raw in usable]
+    finished = [(target, raw, _finish(raw, req, native, provider.id)) for target, raw in usable]
 
-    cost = _per_file(estimate, len(measured))
+    cost = _per_file(estimate, len(finished))
     results = []
-    for target, raw, info in measured:
-        notes = [*warnings, *(f"filtered: {reason}" for reason in raw.filtered)]
+    for target, raw, done in finished:
+        info = done.info
+        notes = [*warnings, *(f"filtered: {reason}" for reason in raw.filtered), *done.warnings]
         if info.clipped:
             notes.append("audio is clipped at full scale")
         provenance = build_provenance(
@@ -113,6 +115,7 @@ def generate(
             digest=digest,
             cost=cost,
             timestamp=ctx.clock(),
+            post_chain=done.chain,
         )
         result = AudioResult(
             path=target,
@@ -121,13 +124,13 @@ def generate(
             sample_rate=info.sample_rate,
             channels=info.channels,
             peak_dbfs=info.peak_dbfs,
-            loudness_lufs=None,
+            loudness_lufs=done.loudness_lufs,
             clipped=info.clipped,
             provenance=_redacted(provenance, ctx.secrets),
             sidecar=sidecar_path(target),
             warnings=tuple(ctx.secrets.redact(n) for n in notes),
         )
-        _save(result, raw.data, overwrite=req.out.overwrite)
+        _save(result, done.data, overwrite=req.out.overwrite)
         results.append(result)
     return results
 
@@ -144,11 +147,6 @@ def _refuse_unimplemented(req: AudioRequest) -> None:
     asked = {
         "draft": req.spec.draft,
         "review": req.spec.review,
-        "loopable": req.spec.loopable,
-        "loudness_lufs": req.out.loudness_lufs is not None,
-        "trim_silence": req.out.trim_silence,
-        "sample_rate": req.out.sample_rate is not None,
-        "channels": req.out.channels is not None,
     }
     names = [name for name, wanted in asked.items() if wanted]
     if names:
@@ -187,17 +185,24 @@ def _call(
         attempt += 1
 
 
-def _measure(raw: RawAudio, req: AudioRequest, provider_id: str) -> AudioInfo:
-    if raw.fmt != req.out.fmt:
+def _finish(raw: RawAudio, req: AudioRequest, native: AudioFormat, provider_id: str) -> PostResult:
+    """Measure the audio, applying whatever processing was asked for."""
+    if raw.fmt != native:
         raise ProviderError(
-            f"{provider_id} returned {raw.fmt}, not {req.out.fmt}",
+            f"{provider_id} returned {raw.fmt}, not {native}",
             code="format_mismatch",
             provider=provider_id,
         )
     with tempfile.TemporaryDirectory() as tmp:
-        path = Path(tmp) / f"probe.{raw.fmt}"
+        path = Path(tmp) / f"source.{raw.fmt}"
         path.write_bytes(raw.data)
-        return probe_audio(path)
+        source = probe_audio(path)
+    if not needs_processing(req.out, raw.fmt, loopable=req.spec.loopable):
+        return PostResult(raw.data, source, None, (), ())
+    done = process(raw.data, raw.fmt, req.out, loopable=req.spec.loopable, bpm=req.spec.bpm)
+    if source.clipped:  # processing can hide clipping but not undo it (D11)
+        done = replace(done, info=replace(done.info, clipped=True))
+    return done
 
 
 def _per_file(estimate: CostEstimate, files: int) -> CostEstimate:

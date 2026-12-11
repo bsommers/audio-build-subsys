@@ -5,7 +5,7 @@ next: `./scripts/verify.sh`
 
 # Checkpoint — audio-build — 2026-12-10
 
-**Status:** IN PROGRESS — needs resume (Tasks 2–5 complete; API key still needed for live spikes; Task 7 offline or Task 6 next)
+**Status:** IN PROGRESS — needs resume (Tasks 2–5 and 7 complete; API key needed for live spikes and Task 6; offline work next is Task 9)
 
 - **Repo / Branch:** `origin` → https://github.com/bsommers/audio-build-subsys (public), branch `main`
 - **Python / Toolchain:** Python `3.13.7` via `uv` (`.python-version = 3.13`, `.venv/` synced with `uv sync --python 3.13 --group dev`), `ffmpeg` and `gcloud` available on PATH.
@@ -22,6 +22,9 @@ next: `./scripts/verify.sh`
 
 - **Task 5 (generate + provenance):** `core/{generate,provenance,images}.py`; G1–G10 on `fake`. `./scripts/verify.sh` → **156 passed, 1 deselected**. `generate()` refuses (`Unsupported`) draft, review, loopable and all post options until Tasks 7/10; compressed output requires ffmpeg (settles the Task 3 note).
 
+- **Task 7 (post-processing):** `core/post.py` wired into `generate()`; PP1–PP7, X6. `./scripts/verify.sh` → **182 passed, 1 deselected**. Loudness matches ffmpeg `ebur128` within 0.2 LU. A 3-min 48 kHz stereo clip with trim+loop+loudness took 7.4 s, 252 MB peak. Only `draft`/`review` are still refused. Processed WAV is 16-bit; clips over 60 M samples (~10 min stereo) are refused.
+- **Left for later:** public `post_process(path, out)` (plan §3 library surface) → Task 9; stinger fade → Task 6.
+
 ## Open
 - **Omni SFX spike:** added to plan Task 1 (LV9); needs the API key. The owner listens and decides on a provider.
 - **Live API spikes (Task 1 remaining):** no `GEMINI_API_KEY` or `~/.config/audio-build/credentials.toml` yet.
@@ -35,5 +38,5 @@ next: `./scripts/verify.sh`
 - Working tree clean after this commit; no background jobs. Cost note: no paid API calls have been made.
 
 ## Next steps (exact commands, in order)
-1. `./scripts/verify.sh` → expect 156 passed, 1 deselected (baseline)
-2. With `GEMINI_API_KEY`: Task 1 live spikes (incl. omni-sfx), then Task 6 (`providers/lyria.py`). Without it: Task 7 (`core/post.py`, PP1–PP7, X6), which Task 6's stinger also needs.
+1. `./scripts/verify.sh` → expect 182 passed, 1 deselected (baseline)
+2. With `GEMINI_API_KEY`: Task 1 live spikes (incl. omni-sfx), then Task 6 (`providers/lyria.py`). Without it: Task 9 (MCP server + CLI).

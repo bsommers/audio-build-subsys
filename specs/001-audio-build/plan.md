@@ -558,7 +558,7 @@ Includes `stinger` (clip + trim/fade, which needs the Task 7 trim; until then it
 ### Task 7: Post-processing chain
 **Files:** `core/post.py` (pure-Python: gain, trim, crossfade loop, peak/LUFS measurement
 (ITU-R BS.1770 gating); ffmpeg: encode/resample via list-args subprocess)
-- [ ] PP1–PP7, X6
+- [x] PP1–PP7, X6
 
 ### Task 8: dropped (live engine, `lyria-live`, sinks)
 
