@@ -556,6 +556,9 @@ Each task starts from failing tests, ends with `scripts/verify.sh` green, and is
 Includes `stinger` (clip + trim/fade, which needs the Task 7 trim; until then it returns `Unsupported`).
 From the Task 1 spikes (`research.md`): use API `v1beta`, SDK retries off, `store=False`,
 `google-genai>=3.9,<4`; cut the stinger from the **end** of the clip.
+- [x] Done 2026-12-11. The clip model also returns WAV, so a stinger needs no ffmpeg. The `lyria` extra
+  needs Python 3.11+ (the package stays 3.10+). LV1-LV3 are written in `tests/live/`, not yet run; one
+  live stinger was generated through the CLI.
 
 ### Task 7: Post-processing chain
 **Files:** `core/post.py` (pure-Python: gain, trim, crossfade loop, peak/LUFS measurement

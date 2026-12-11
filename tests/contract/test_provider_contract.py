@@ -1,5 +1,8 @@
 """C1-C7: every built-in provider passes this suite before it is registered."""
 
+import base64
+import io
+import wave
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -26,11 +29,53 @@ class Harness:
     remote: bool = True  # False: no HTTP errors or content filter to map (C4, C5)
 
 
+def wav_bytes():
+    buffer = io.BytesIO()
+    with wave.open(buffer, "wb") as out:
+        out.setnchannels(2)
+        out.setsampwidth(2)
+        out.setframerate(48000)
+        out.writeframes(b"\x00\x10" * 9600)
+    return buffer.getvalue()
+
+
+def lyria(*outcomes):
+    """The real SDK over a mock network, answering in the recorded response shape."""
+    pytest.importorskip("google.genai", reason="the lyria extra needs Python 3.11+")
+    import httpx2
+
+    from audio_build.providers.lyria import LyriaProvider
+
+    queue, requests = list(outcomes), []
+
+    def handle(request):
+        requests.append(request)
+        outcome = queue.pop(0) if queue else "ok"
+        if outcome == "ok":
+            audio = {"type": "audio", "mime_type": "audio/wav",
+                     "data": base64.b64encode(wav_bytes()).decode()}
+            return httpx2.Response(200, json={
+                "id": "", "status": "completed", "object": "interaction", "model": "m",
+                "steps": [{"type": "model_output", "content": [audio]}],
+            })
+        if outcome == "filtered":
+            return httpx2.Response(
+                400, json={"error": {"code": "recitation", "message": "Request blocked"}}
+            )
+        error = {"code": "x", "message": f"simulated failure (key={SECRET})"}
+        return httpx2.Response(outcome, json={"error": error})
+
+    provider = LyriaProvider(transport=httpx2.MockTransport(handle))
+    provider.requests = requests
+    return provider
+
+
 HARNESSES = {
     "fake": Harness(
         make=lambda *outcomes: FakeProvider(outcomes=outcomes, secret_name="FAKE_KEY"),
         paid_calls=lambda p: p.calls,
     ),
+    "lyria": Harness(make=lyria, paid_calls=lambda p: len(p.requests)),
     "procedural": Harness(
         make=ProceduralProvider, paid_calls=lambda p: 0, prompt="coin pickup", remote=False
     ),
@@ -56,7 +101,10 @@ def remote(harness):
 @pytest.fixture
 def ctx(tmp_path):
     return RunContext(
-        secrets=SecretSource(env={"FAKE_KEY": SECRET}, credentials_path=tmp_path / "none.toml")
+        secrets=SecretSource(
+            env={"FAKE_KEY": SECRET, "GEMINI_API_KEY": SECRET},
+            credentials_path=tmp_path / "none.toml",
+        )
     )
 
 

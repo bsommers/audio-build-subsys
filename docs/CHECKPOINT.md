@@ -3,9 +3,9 @@ status: IN PROGRESS — needs resume
 next: `./scripts/verify.sh`
 ---
 
-# Checkpoint — audio-build — 2026-12-10
+# Checkpoint — audio-build — 2026-12-11
 
-**Status:** IN PROGRESS — needs resume (Tasks 2–5, 7, 9, 13 complete; Task 1 spikes done except Vertex; next is Task 6)
+**Status:** IN PROGRESS — needs resume (Tasks 2–7, 9, 13 complete; Task 1 spikes done except Vertex; next is Task 11)
 
 - **Repo / Branch:** `origin` → https://github.com/bsommers/audio-build-subsys (public), branch `main`
 - **Python / Toolchain:** Python `3.13.7` via `uv` (`.python-version = 3.13`, `.venv/` synced with `uv sync --python 3.13 --group dev`), `ffmpeg` and `gcloud` available on PATH.
@@ -27,6 +27,8 @@ next: `./scripts/verify.sh`
 - **Task 9 (surfaces):** `api.py`, `cli.py`, `mcp_server.py` (tools: `generate_audio`, `process_audio`, `probe_audio`, `list_audio_providers`, `audio_usage`); S1–S4, S6–S8. `./scripts/verify.sh` → **206 passed, 1 deselected**; installed `audio-build` run by hand. `mcp` pinned `>=2,<3`. `plan`/`build` (S5) → Task 11, `draft`/`review` → Task 10. Not yet tried from a real MCP host.
 - **Task 13 (procedural sfx):** `providers/procedural.py`, 8 presets, default route for `sfx`; golden hashes in `tests/fixtures/procedural/`. `./scripts/verify.sh` → **236 passed, 7 skipped, 1 deselected**. Nobody has listened to the presets yet.
 
+- **Task 6 (lyria):** `providers/lyria.py`, `post.tail` (stinger), registered; `./scripts/verify.sh` → **264 passed, 7 skipped, 4 deselected**. `tests/conftest.py` hides the real key and HOME from all non-live tests. One real stinger made through the CLI ($0.04). `tests/live/test_lyria_live.py` (LV1–LV3, ~$0.16) not yet run.
+
 ## Open
 - **Task 1:** Gemini spikes done 2026-12-10 (`research.md` "Live spike results"). Left: Vertex (needs ADC and a project) and the owner's real credit amount/expiry from AI Studio.
 - **Owner to decide:** whether to add an Omni `sfx` provider, after listening to the five effects (copies are in the session scratchpad, which a cleanup can remove).
@@ -38,8 +40,8 @@ next: `./scripts/verify.sh`
 
 ## State
 - Key is in `~/.config/audio-build/credentials.toml`; never print it. `.venv` synced with `--group dev --extra lyria`.
-- Paid calls so far: about $1.20 (estimate from list prices). No background jobs.
+- Paid calls so far: about $1.30 (estimate from list prices). No background jobs.
 
 ## Next steps (exact commands, in order)
-1. `./scripts/verify.sh` → expect 236 passed, 7 skipped, 1 deselected (baseline)
-2. Task 6: `providers/lyria.py` against `tests/fixtures/lyria/`; follow the Task 6 note in `plan.md`.
+1. `./scripts/verify.sh` → expect 264 passed, 7 skipped, 4 deselected (baseline)
+2. Task 11 (build/manifest + lock, S5, plan/build surfaces), or Task 10 (assist + gemini-tts) if speech matters more to the owner.

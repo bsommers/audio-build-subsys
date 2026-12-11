@@ -14,8 +14,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-lyria = ["google-genai>=1.0.0"]
-vertex = ["google-genai>=1.0.0"]
+lyria = ["google-genai>=3.9,<4; python_version >= '3.11'"]
+vertex = ["google-genai>=3.9,<4; python_version >= '3.11'"]
 all = ["audio-build[lyria,vertex]"]
 
 [project.scripts]
@@ -24,6 +24,7 @@ audio-build-mcp = "audio_build.mcp_server:main"
 
 [dependency-groups]
 dev = [
+    "google-genai>=3.9,<4; python_version >= '3.11'",
     "hypothesis>=6.100",
     "jsonschema>=4.23",
     "mypy>=1.13",

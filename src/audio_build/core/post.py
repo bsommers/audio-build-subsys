@@ -33,6 +33,10 @@ _SILENCE = 10 ** (-60 / 20)
 _TRIM_PAD_S = 0.01
 _MIN_FADE_S = 0.01
 _DEFAULT_FADE_S = 1.0
+_TAIL_SILENCE = 10 ** (-45 / 20)  # a generated clip fades out rather than stopping
+_TAIL_PAD_S = 0.2
+_FADE_IN_S = 0.02
+_FADE_OUT_S = 0.1
 _ENCODERS: dict[str, tuple[str, ...]] = {
     "mp3": ("-c:a", "libmp3lame", "-q:a", "2"),
     "ogg": ("-c:a", "libvorbis", "-q:a", "6"),
@@ -127,6 +131,32 @@ def finish(
     if source.clipped:  # processing can hide clipping but not undo it (D11)
         done = replace(done, info=replace(done.info, clipped=True))
     return done
+
+
+def tail(data: bytes, source_fmt: AudioFormat, seconds: float, out_fmt: AudioFormat) -> bytes:
+    """The last `seconds` of the audible part of `data`, with short fades (a stinger)."""
+    with tempfile.TemporaryDirectory() as tmp:
+        source = Path(tmp) / f"source.{source_fmt}"
+        source.write_bytes(data)
+        channels, rate = _load(source, None, [], Path(tmp))
+        end = len(channels[0])
+        while end and all(abs(c[end - 1]) < _TAIL_SILENCE for c in channels):
+            end -= 1
+        end = min(len(channels[0]), (end or len(channels[0])) + round(_TAIL_PAD_S * rate))
+        channels = [c[max(0, end - round(seconds * rate)) : end] for c in channels]
+        frames = len(channels[0])
+        for samples in channels:
+            for length, edge, step in ((_FADE_IN_S, 0, 1), (_FADE_OUT_S, frames - 1, -1)):
+                fade = min(round(length * rate), frames)
+                for i in range(fade):
+                    samples[edge + step * i] *= i / fade
+        result = Path(tmp) / "tail.wav"
+        _write_wav(result, channels, rate)
+        if out_fmt != "wav":
+            encoded = Path(tmp) / f"result.{out_fmt}"
+            run_ffmpeg(result, encoded, _ENCODERS[out_fmt])
+            result = encoded
+        return result.read_bytes()
 
 
 def integrated_loudness(channels: Channels, rate: int) -> float | None:
