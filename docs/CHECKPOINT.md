@@ -5,7 +5,7 @@ next: `./scripts/verify.sh`
 
 # Checkpoint — audio-build — 2026-12-10
 
-**Status:** IN PROGRESS — needs resume (Tasks 2–5, 7, 9 and 13 complete; API key needed for live spikes and Task 6; offline work next is Task 11)
+**Status:** IN PROGRESS — needs resume (Tasks 2–5, 7, 9, 13 complete; Task 1 spikes done except Vertex; next is Task 6)
 
 - **Repo / Branch:** `origin` → https://github.com/bsommers/audio-build-subsys (public), branch `main`
 - **Python / Toolchain:** Python `3.13.7` via `uv` (`.python-version = 3.13`, `.venv/` synced with `uv sync --python 3.13 --group dev`), `ffmpeg` and `gcloud` available on PATH.
@@ -28,8 +28,8 @@ next: `./scripts/verify.sh`
 - **Task 13 (procedural sfx):** `providers/procedural.py`, 8 presets, default route for `sfx`; golden hashes in `tests/fixtures/procedural/`. `./scripts/verify.sh` → **236 passed, 7 skipped, 1 deselected**. Nobody has listened to the presets yet.
 
 ## Open
-- **Omni SFX spike:** added to plan Task 1 (LV9); needs the API key. The owner listens and decides on a provider.
-- **Live API spikes (Task 1 remaining):** no `GEMINI_API_KEY` or `~/.config/audio-build/credentials.toml` yet.
+- **Task 1:** Gemini spikes done 2026-12-10 (`research.md` "Live spike results"). Left: Vertex (needs ADC and a project) and the owner's real credit amount/expiry from AI Studio.
+- **Owner to decide:** whether to add an Omni `sfx` provider, after listening to the five effects (copies are in the session scratchpad, which a cleanup can remove).
 
 ## Owner decisions and authorizations
 - "yes, drop both and start Task 4" (2026-12-10).
@@ -37,10 +37,9 @@ next: `./scripts/verify.sh`
 - Standing: commit and push straight to `main`, no PRs.
 
 ## State
-- Working tree clean after this commit; no background jobs. Cost note: no paid API calls have been made.
-
-- 2026-12-10: owner asked for the credentials file; `~/.config/audio-build/credentials.toml` (0600) created with an empty `GEMINI_API_KEY` for the owner to fill in. Check presence without printing it: `uv run python -c "from audio_build.secrets import SecretSource as S; print(S().has('GEMINI_API_KEY'))"`. The env var alone does not show it.
+- Key is in `~/.config/audio-build/credentials.toml`; never print it. `.venv` synced with `--group dev --extra lyria`.
+- Paid calls so far: about $1.20 (estimate from list prices). No background jobs.
 
 ## Next steps (exact commands, in order)
 1. `./scripts/verify.sh` → expect 236 passed, 7 skipped, 1 deselected (baseline)
-2. With `GEMINI_API_KEY`: Task 1 live spikes (incl. omni-sfx), then Task 6 (`providers/lyria.py`). Without it: Task 11 (build/manifest + lock, S5).
+2. Task 6: `providers/lyria.py` against `tests/fixtures/lyria/`; follow the Task 6 note in `plan.md`.

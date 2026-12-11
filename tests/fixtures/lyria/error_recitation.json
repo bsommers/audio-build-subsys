@@ -1,0 +1,7 @@
+{
+ "error": {
+  "class": "BadRequestError",
+  "status": 400,
+  "body": "{'error': {'message': 'Request blocked due to copyright/recitation content. Please modify your input and retry.', 'code': 'recitation'}}"
+ }
+}

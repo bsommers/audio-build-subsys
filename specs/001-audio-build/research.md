@@ -1,7 +1,7 @@
 # 001 — audio-build: Task 1 Provider Research & Spikes
 
 **Date:** 2026-12-09
-**Status:** Web research complete; owner gates resolved; live API spikes pending owner credentials (`GEMINI_API_KEY` / GCP ADC).
+**Status:** Web research complete; owner gates resolved; Gemini API spikes run 2026-12-10 (see "Live spike results"); Vertex still pending.
 
 ---
 
@@ -119,3 +119,69 @@ Some details came from page summaries, not verbatim text; confirm in the Task 1 
 | Sound effects, foley | No audio-only model. `gemini-omni-1.2-flash` makes video with a native audio track (about $0.07/s, up to 15 s) | **Untested idea:** generate, then extract the audio with ffmpeg |
 | Real-time music | None after 2026-12-15 | `gemini-4-live` is conversational voice, not music |
 | Flow Music | No official API | Manual use of the web app; downloaded files can go through post-processing |
+
+---
+
+## Live spike results (2026-12-10, `google-genai` 3.9.0)
+
+These replace the "pending live API spike" notes above. Trimmed response shapes are in
+`tests/fixtures/{lyria,gemini_tts,assist}/` (audio data removed).
+
+### Client setup (applies to every Gemini provider)
+- **API version `v1beta` is required.** The SDK defaults to `v1`, where Lyria, TTS and Omni are 404.
+- **Turn SDK retries off for generation** (`http_options={"retry_options": {"attempts": 1}}`). The
+  default is 5 attempts on timeouts, connection errors, 408, 429 and 5xx, which can bill twice
+  (read from SDK source; not provoked).
+- Call shape: `client.interactions.create(model=..., input=..., store=False, timeout=...)`.
+- `output_audio.data` is a base64 **str**; `output_audio.mime_type` says what came back.
+
+### lyria
+| Call | Result | Latency |
+|---|---|---|
+| `lyria-3-clip-preview`, default | `audio/mpeg`, 44.1 kHz stereo, 30.5 s, ~194 kb/s | 16 s |
+| `lyria-3.5`, `response_format={"type":"audio","mime_type":"audio/wav"}` | PCM16 WAV, **48 kHz** stereo, **64.8 s** although the prompt asked for ~30 s | 14 s |
+| `lyria-3-clip-preview`, text + PNG input | `audio/mpeg`, 27.8 s | 10 s |
+
+- Input with an image: `[{"type":"image","data":<b64>,"mime_type":"image/png"}, {"type":"text",...}]`.
+- Clip length varies (27.8-30.5 s). Song length is not reliably steered by the prompt.
+- Content blocks are `BadRequestError` (400) with `error.code` `recitation` or `prohibited_content`.
+  `recitation` also blocked **2 ordinary, original prompts** out of 5 non-adversarial requests.
+  The provider should map both codes to `ContentFiltered` and suggest rewording.
+- `output_text` holds `<instrumental>` or section markers such as `[[A0]]`.
+- Stinger: the fanfare clip stayed loud until ~29 s, then faded, and peaked at 0 dBFS. Cut a stinger
+  from the **end** of the clip with a short fade-in, not from the start. Not yet judged by ear.
+- Not tested: HTTP 429.
+
+### gemini-tts
+- `response_format={"type":"audio"}` returns PCM16 WAV, **24 kHz mono**; ~25 output tokens/s; 2-3 s latency.
+- Single voice: `generation_config={"speech_config":[{"voice":"Kore"}]}`.
+- Multi-speaker: `speech_config=[{"speaker":..,"voice":..}, ...]` **and** one text item per turn with
+  `annotations=[{"type":"speech_metadata","speaker":..}]`. A single "Name: line" string is rejected
+  (`invalid_request`).
+
+### assist
+- `gemini-3.8-flash` with `response_format={"type":"text","mime_type":"application/json","schema":..}`
+  returned valid JSON for a prompt draft (8 s) and for review of the MP3 clip passed inline (13 s;
+  764 input audio tokens for 30 s).
+
+### omni-sfx (LV9)
+`gemini-omni-1.2-flash`, `response_format={"type":"video","duration":"3s","resolution":"720p"}`;
+audio extracted with ffmpeg. MP4 with AAC 48 kHz stereo, 3.03 s. 3 s was the only duration tried.
+
+| Effect | Latency | Loudness / true peak | Gemini's blind description of the audio |
+|---|---|---|---|
+| door slam | 251 s | -17.8 LUFS / -3.5 dBFS | "whooshing, then a loud explosion and rumble" |
+| gravel footsteps | 151 s | -35.5 / -9.7 | "wrapping paper being crinkled" |
+| glass break | 86 s | -22.1 / -2.8 (1.1 s leading silence) | "coins clinking into a container" |
+| rain | 24 s | -29.0 / -7.2 (steady) | "steady heavy rain" |
+| UI whoosh | 21 s | -35.4 / -21.5 | "a person speaks briefly" |
+
+- No clipping; no music detected. Cost: 17,376 video tokens each, ~$0.21 per effect.
+- The blind descriptions are one model's opinion, not a listening test. **The owner listens and
+  decides** whether an Omni `sfx` provider is added.
+
+### Cost of these spikes
+About **$1.20**, estimated from list prices (Omni $1.04, Lyria $0.16, TTS and Gemini a few cents);
+not checked against the billing page. Whether blocked requests are billed is unverified.
+Prices read 2026-12-10 from `aistudio.google.com/docs/pricing` (page summary): Lyria $0.08/song,
+$0.04/clip; Omni video output $12 per 1M tokens (~$0.07/s at 720p).

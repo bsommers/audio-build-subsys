@@ -1,0 +1,7 @@
+{
+ "error": {
+  "class": "BadRequestError",
+  "status": 400,
+  "body": "{'error': {'message': \"Input blocked: The prompt could not be submitted. The prompt contains sensitive words that violate Google's [Generative AI Prohibited Use policy](https://policies.google.com/terms/generative-ai/use-policy). Try rephrasing the prompt.\", 'code': 'prohibited_content'}}"
+ }
+}

@@ -98,10 +98,10 @@ against the configured allowance (default `api_credits_usd = 100`).
 
 | Topic | Transcript | Docs | Plan uses |
 |---|---|---|---|
-| WAV from Python | `response_format={"type":"audio","mime_type":"audio/wav"}` | only the REST example shows `mime_type: audio/wav` | spike (Task 1) |
-| Song length | "multi-minute" | "a couple of minutes", steered by the prompt | measured, not assumed |
+| WAV from Python | `response_format={"type":"audio","mime_type":"audio/wav"}` | only the REST example shows `mime_type: audio/wav` | confirmed from Python; returns 48 kHz PCM16 |
+| Song length | "multi-minute" | "a couple of minutes", steered by the prompt | 65 s for a "~30 s" prompt: length is not controllable |
 | Watermark | — | all output SynthID-watermarked | recorded in provenance |
-| Filtering | — | `filtered_prompt`; artist voices and copyrighted lyrics blocked | `ContentFiltered` |
+| Filtering | — | 400 with code `recitation` or `prohibited_content`; false positives seen | `ContentFiltered`, hint to reword |
 
 ---
 
@@ -521,18 +521,18 @@ Each task starts from failing tests, ends with `scripts/verify.sh` green, and is
 **Produces:** verified API facts + trimmed fixtures in `tests/fixtures/<provider>/`. Order = priority.
 - [ ] **AI Studio account:** claim Ultra monthly API credits, link billing, create the key; record the
   real credit amount, expiry and how usage shows in AI Studio. Confirm per-track Lyria pricing.
-- [ ] **lyria:** the Python WAV request shape; whether `output_audio.data` is `str` or `bytes`; error
+- [x] **lyria:** the Python WAV request shape; whether `output_audio.data` is `str` or `bytes`; error
   shapes for filtered and 429; real song length and latency; does a 30 s clip trim cleanly into a
   stinger. (~4 generations)
-- [ ] **omni-sfx** (owner-approved 2026-12-10): can `gemini-omni-1.2-flash` serve realistic foley? Generate
+- [x] **omni-sfx** (owner-approved 2026-12-10): can `gemini-omni-1.2-flash` serve realistic foley? Generate
   5 effects (door slam, footsteps on gravel, glass break, rain loop, UI whoosh), extract the audio with
   ffmpeg, and record: unwanted music/voice/ambience, clipping, sample rate, shortest duration, latency
   and real cost per effect. The owner listens and decides whether an `sfx` provider is added; none is
   planned until then. (LV9)
-- [ ] **gemini-tts:** current TTS model ids, voices, multi-speaker support, formats, pricing.
-- [ ] **assist:** best Gemini model for prompt drafting; audio-understanding input limits for review.
+- [x] **gemini-tts:** current TTS model ids, voices, multi-speaker support, formats, pricing.
+- [x] **assist:** best Gemini model for prompt drafting; audio-understanding input limits for review.
 - [ ] **lyria-vertex:** model id, region, ADC auth, and whether Ultra credits apply to Vertex billing.
-- [ ] Update §1.2, §1.3 and the contracts with the results (fix the plan, not the code).
+- [x] Update §1.2, §1.3 and the contracts with the results (fix the plan, not the code).
 
 ### Task 2: Scaffold + contracts
 **Files:** `pyproject.toml`, `models.py`, `errors.py`, `config.py`, `secrets.py`, `providers/base.py`,
@@ -554,6 +554,8 @@ Each task starts from failing tests, ends with `scripts/verify.sh` green, and is
 ### Task 6: `lyria` provider (Gemini API): **first real provider**
 **Files:** `providers/lyria.py`; transport-level tests against Task 1 fixtures; C1–C7; LV1–LV3 opt-in.
 Includes `stinger` (clip + trim/fade, which needs the Task 7 trim; until then it returns `Unsupported`).
+From the Task 1 spikes (`research.md`): use API `v1beta`, SDK retries off, `store=False`,
+`google-genai>=3.9,<4`; cut the stinger from the **end** of the clip.
 
 ### Task 7: Post-processing chain
 **Files:** `core/post.py` (pure-Python: gain, trim, crossfade loop, peak/LUFS measurement

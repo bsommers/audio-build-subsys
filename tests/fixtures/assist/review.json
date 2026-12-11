@@ -1,0 +1,45 @@
+{
+ "response": {
+  "status": "completed",
+  "continuation_ids": [],
+  "id": "",
+  "model": "gemini-3.8-flash",
+  "output_text": "{\"matches\": true, \"has_vocals\": false, \"issues\": [], \"summary\": \"The audio features an orchestral, triumphant march and fanfare led by brass and percussion, concluding on a resolved final chord without any vocals.\"}",
+  "service_tier": "standard",
+  "steps": [
+   {
+    "signature": "<trimmed>",
+    "type": "thought"
+   },
+   {
+    "content": [
+     {
+      "text": "{\"matches\": true, \"has_vocals\": false, \"issues\": [], \"summary\": \"The audio features an orchestral, triumphant march and fanfare led by brass and percussion, concluding on a resolved final chord without any vocals.\"}",
+      "type": "text"
+     }
+    ],
+    "type": "model_output"
+   }
+  ],
+  "usage": {
+   "initial_input_tokens": 797,
+   "input_tokens_by_modality": [
+    {
+     "modality": "text",
+     "tokens": 33
+    },
+    {
+     "modality": "audio",
+     "tokens": 764
+    }
+   ],
+   "total_cached_tokens": 0,
+   "total_input_tokens": 797,
+   "total_output_tokens": 48,
+   "total_thought_tokens": 195,
+   "total_tokens": 1040,
+   "total_tool_use_tokens": 0
+  },
+  "object": "interaction"
+ }
+}

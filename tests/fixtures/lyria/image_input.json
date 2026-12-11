@@ -1,0 +1,56 @@
+{
+ "response": {
+  "status": "completed",
+  "continuation_ids": [],
+  "id": "",
+  "model": "lyria-3-clip-preview",
+  "output_audio": {
+   "data": "<trimmed>",
+   "mime_type": "audio/mpeg",
+   "type": "audio"
+  },
+  "output_text": "<instrumental>",
+  "service_tier": "standard",
+  "steps": [
+   {
+    "content": [
+     {
+      "text": "<instrumental>",
+      "type": "text"
+     }
+    ],
+    "type": "model_output"
+   },
+   {
+    "content": [
+     {
+      "data": "<trimmed>",
+      "mime_type": "audio/mpeg",
+      "type": "audio"
+     }
+    ],
+    "type": "model_output"
+   }
+  ],
+  "usage": {
+   "initial_input_tokens": 95,
+   "input_tokens_by_modality": [
+    {
+     "modality": "text",
+     "tokens": 31
+    },
+    {
+     "modality": "image",
+     "tokens": 64
+    }
+   ],
+   "total_cached_tokens": 0,
+   "total_input_tokens": 95,
+   "total_output_tokens": 312,
+   "total_thought_tokens": 0,
+   "total_tokens": 407,
+   "total_tool_use_tokens": 0
+  },
+  "object": "interaction"
+ }
+}
