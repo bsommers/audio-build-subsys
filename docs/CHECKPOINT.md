@@ -5,7 +5,7 @@ next: `./scripts/verify.sh`
 
 # Checkpoint — audio-build — 2026-12-10
 
-**Status:** IN PROGRESS — needs resume (Tasks 2–4 complete; Lyria RealTime and Flow Music dropped; API key still needed for live spikes; offline Task 5 is next)
+**Status:** IN PROGRESS — needs resume (Tasks 2–5 complete; API key still needed for live spikes; Task 7 offline or Task 6 next)
 
 - **Repo / Branch:** `origin` → https://github.com/bsommers/audio-build-subsys (public), branch `main`
 - **Python / Toolchain:** Python `3.13.7` via `uv` (`.python-version = 3.13`, `.venv/` synced with `uv sync --python 3.13 --group dev`), `ffmpeg` and `gcloud` available on PATH.
@@ -20,17 +20,20 @@ next: `./scripts/verify.sh`
 - **Owner decision (2026-12-10):** Lyria RealTime (`lyria-live`, live engine and console; plan Task 8) and Flow Music (Task 12) are dropped from v1. Plan, config, extras and tests updated.
 - **Task 4 (registry, router, budget, usage, fake):** `providers/{registry,fake}.py`, `core/{router,budget,usage}.py`; RT1–RT7, C1–C7 (on fake), G6–G7. `./scripts/verify.sh` → **119 passed, 1 deselected**.
 
+- **Task 5 (generate + provenance):** `core/{generate,provenance,images}.py`; G1–G10 on `fake`. `./scripts/verify.sh` → **156 passed, 1 deselected**. `generate()` refuses (`Unsupported`) draft, review, loopable and all post options until Tasks 7/10; compressed output requires ffmpeg (settles the Task 3 note).
+
 ## Open
-- **Awaiting owner:** after asking "what are our options inside Google?" and "do some research.", the owner has the findings (`research.md`, last section). Undecided: whether to add an Omni-based `sfx` spike to the plan. Not added.
+- **Omni SFX spike:** added to plan Task 1 (LV9); needs the API key. The owner listens and decides on a provider.
 - **Live API spikes (Task 1 remaining):** no `GEMINI_API_KEY` or `~/.config/audio-build/credentials.toml` yet.
 
 ## Owner decisions and authorizations
 - "yes, drop both and start Task 4" (2026-12-10).
+- "yes, add the Omni test and start Task 5" (2026-12-10).
 - Standing: commit and push straight to `main`, no PRs.
 
 ## State
 - Working tree clean after this commit; no background jobs. Cost note: no paid API calls have been made.
 
 ## Next steps (exact commands, in order)
-1. `./scripts/verify.sh` → expect 119 passed, 1 deselected (baseline)
-2. Start Task 5 (`core/{generate,provenance}.py`; tests G1–G10 against `fake`; `Budget.check_and_reserve(..., calls=)`, `route()` returns `Route(provider, reason)`), or run Task 1 live spikes once `GEMINI_API_KEY` is configured.
+1. `./scripts/verify.sh` → expect 156 passed, 1 deselected (baseline)
+2. With `GEMINI_API_KEY`: Task 1 live spikes (incl. omni-sfx), then Task 6 (`providers/lyria.py`). Without it: Task 7 (`core/post.py`, PP1–PP7, X6), which Task 6's stinger also needs.
