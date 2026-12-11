@@ -6,17 +6,15 @@ import hashlib
 import json
 import os
 import shutil
-import tempfile
 from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path
 
 from audio_build.config import AppConfig, load_config
-from audio_build.core.audio import probe_audio
 from audio_build.core.budget import Budget
 from audio_build.core.images import load_image
 from audio_build.core.paths import OutputRoot, atomic_write, sidecar_path
-from audio_build.core.post import PostResult, needs_processing, process
+from audio_build.core.post import finish
 from audio_build.core.provenance import build_provenance, request_sha256
 from audio_build.core.router import route
 from audio_build.core.usage import UsageLedger
@@ -97,7 +95,18 @@ def generate(
         raise NoAudioReturned(f"{provider.id} returned no audio", provider=provider.id)
     if len(usable) < len(targets):
         warnings.append(f"{provider.id} returned {len(usable)} of {len(targets)} variations")
-    finished = [(target, raw, _finish(raw, req, native, provider.id)) for target, raw in usable]
+    for _, raw in usable:
+        if raw.fmt != native:
+            raise ProviderError(
+                f"{provider.id} returned {raw.fmt}, not {native}",
+                code="format_mismatch",
+                provider=provider.id,
+            )
+    loop, bpm = req.spec.loopable, req.spec.bpm
+    finished = [
+        (target, raw, finish(raw.data, raw.fmt, req.out, loopable=loop, bpm=bpm))
+        for target, raw in usable
+    ]
 
     cost = _per_file(estimate, len(finished))
     results = []
@@ -130,7 +139,7 @@ def generate(
             sidecar=sidecar_path(target),
             warnings=tuple(ctx.secrets.redact(n) for n in notes),
         )
-        _save(result, done.data, overwrite=req.out.overwrite)
+        save(result, done.data, overwrite=req.out.overwrite)
         results.append(result)
     return results
 
@@ -185,26 +194,6 @@ def _call(
         attempt += 1
 
 
-def _finish(raw: RawAudio, req: AudioRequest, native: AudioFormat, provider_id: str) -> PostResult:
-    """Measure the audio, applying whatever processing was asked for."""
-    if raw.fmt != native:
-        raise ProviderError(
-            f"{provider_id} returned {raw.fmt}, not {native}",
-            code="format_mismatch",
-            provider=provider_id,
-        )
-    with tempfile.TemporaryDirectory() as tmp:
-        path = Path(tmp) / f"source.{raw.fmt}"
-        path.write_bytes(raw.data)
-        source = probe_audio(path)
-    if not needs_processing(req.out, raw.fmt, loopable=req.spec.loopable):
-        return PostResult(raw.data, source, None, (), ())
-    done = process(raw.data, raw.fmt, req.out, loopable=req.spec.loopable, bpm=req.spec.bpm)
-    if source.clipped:  # processing can hide clipping but not undo it (D11)
-        done = replace(done, info=replace(done.info, clipped=True))
-    return done
-
-
 def _per_file(estimate: CostEstimate, files: int) -> CostEstimate:
     return CostEstimate(
         usd=None if estimate.usd is None else estimate.usd / files,
@@ -216,12 +205,12 @@ def _per_file(estimate: CostEstimate, files: int) -> CostEstimate:
 def _redacted(provenance: Provenance, secrets: SecretSource) -> Provenance:
     return replace(
         provenance,
-        prompt=secrets.redact(provenance.prompt),
+        prompt=None if provenance.prompt is None else secrets.redact(provenance.prompt),
         lyrics=None if provenance.lyrics is None else secrets.redact(provenance.lyrics),
     )
 
 
-def _save(result: AudioResult, data: bytes, *, overwrite: bool) -> None:
+def save(result: AudioResult, data: bytes, *, overwrite: bool) -> None:
     """Both files or neither: no audio without provenance (G8)."""
     atomic_write(result.path, data, overwrite=overwrite)
     try:

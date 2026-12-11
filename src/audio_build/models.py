@@ -332,8 +332,8 @@ class Provenance:
 
     provider: str
     model: str
-    kind: Kind
-    prompt: str
+    kind: Kind | None  # None: a processed file of unknown origin
+    prompt: str | None
     lyrics: str | None
     seed: int | None
     request_sha256: str

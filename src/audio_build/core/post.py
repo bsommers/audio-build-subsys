@@ -10,7 +10,7 @@ import math
 import sys
 import tempfile
 from array import array
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from audio_build.core.audio import (
@@ -106,6 +106,27 @@ def process(
             chain=tuple(chain),
             warnings=tuple(warnings),
         )
+
+
+def finish(
+    data: bytes,
+    source_fmt: AudioFormat,
+    out: OutputSpec,
+    *,
+    loopable: bool = False,
+    bpm: int | None = None,
+) -> PostResult:
+    """Measure `data`, and process it only if `out` asks for something."""
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / f"source.{source_fmt}"
+        path.write_bytes(data)
+        source = probe_audio(path)
+    if not needs_processing(out, source_fmt, loopable=loopable):
+        return PostResult(data, source, None, (), ())
+    done = process(data, source_fmt, out, loopable=loopable, bpm=bpm)
+    if source.clipped:  # processing can hide clipping but not undo it (D11)
+        done = replace(done, info=replace(done.info, clipped=True))
+    return done
 
 
 def integrated_loudness(channels: Channels, rate: int) -> float | None:

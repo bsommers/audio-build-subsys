@@ -146,7 +146,7 @@ requires-dist = [
     { name = "audio-build", extras = ["lyria", "vertex"], marker = "extra == 'all'" },
     { name = "google-genai", marker = "extra == 'lyria'", specifier = ">=1.0.0" },
     { name = "google-genai", marker = "extra == 'vertex'", specifier = ">=1.0.0" },
-    { name = "mcp", specifier = ">=1.0.0" },
+    { name = "mcp", specifier = ">=2.0,<3" },
     { name = "tomli", marker = "python_full_version < '3.11'", specifier = ">=2.0.0" },
 ]
 provides-extras = ["lyria", "vertex", "all"]

@@ -60,7 +60,11 @@ def run_ffmpeg(source: Path, target: Path, options: Sequence[str]) -> None:
             code="ffmpeg_missing",
             hint="Install ffmpeg",
         )
-    command = [ffmpeg, "-v", "error", "-nostdin", "-i", f"file:{source.resolve()}"]
+    command = [ffmpeg, "-v", "error", "-nostdin"]
+    kind = source.suffix.lstrip(".").lower()
+    if kind in VALID_FORMATS:  # never let content sniffing pick a playlist demuxer
+        command += ["-f", kind]
+    command += ["-i", f"file:{source.resolve()}"]
     command += ["-vn", *options, f"file:{target.resolve()}"]
     try:
         subprocess.run(command, check=True, capture_output=True, timeout=_FFMPEG_TIMEOUT_S)

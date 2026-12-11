@@ -564,7 +564,10 @@ Includes `stinger` (clip + trim/fade, which needs the Task 7 trim; until then it
 
 ### Task 9: Surfaces: MCP server + CLI
 **Files:** `mcp_server.py`, `cli.py`
-- [ ] S1–S8. Both call the library API only; no logic lives in the surfaces.
+- [x] S1–S4, S6–S8 on `fake` (S1 lists the five tools built so far). Both call `api.py` only.
+- [ ] S5 and `plan`/`build` surfaces move to Task 11; `draft`/`review` surfaces to Task 10.
+- `probe` returns its own shape (measurements + `provenance` or null), not an `AudioResult`.
+- MCP inputs (`path`, `images`) are confined to `AUDIO_BUILD_OUTPUT_ROOT`; the CLI is not.
 - [ ] Milestone: an agent in Claude Code can generate Lyria songs and clips end-to-end.
 
 ### Task 10: AI Studio assist (`draft`, `review`) + `gemini-tts` provider
