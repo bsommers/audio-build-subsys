@@ -5,7 +5,7 @@ next: `./scripts/verify.sh`
 
 # Checkpoint — audio-build — 2026-12-10
 
-**Status:** IN PROGRESS — needs resume (Tasks 2–5, 7 and 9 complete; API key needed for live spikes and Task 6; offline work next is Task 13 or 11)
+**Status:** IN PROGRESS — needs resume (Tasks 2–5, 7, 9 and 13 complete; API key needed for live spikes and Task 6; offline work next is Task 11)
 
 - **Repo / Branch:** `origin` → https://github.com/bsommers/audio-build-subsys (public), branch `main`
 - **Python / Toolchain:** Python `3.13.7` via `uv` (`.python-version = 3.13`, `.venv/` synced with `uv sync --python 3.13 --group dev`), `ffmpeg` and `gcloud` available on PATH.
@@ -25,6 +25,7 @@ next: `./scripts/verify.sh`
 - **Task 7 (post-processing):** `core/post.py` wired into `generate()`; PP1–PP7, X6. `./scripts/verify.sh` → **182 passed, 1 deselected**. Loudness matches ffmpeg `ebur128` within 0.2 LU. A 3-min 48 kHz stereo clip with trim+loop+loudness took 7.4 s, 252 MB peak. Only `draft`/`review` are still refused. Processed WAV is 16-bit; clips over 60 M samples (~10 min stereo) are refused.
 - **Left for later:** stinger fade → Task 6.
 - **Task 9 (surfaces):** `api.py`, `cli.py`, `mcp_server.py` (tools: `generate_audio`, `process_audio`, `probe_audio`, `list_audio_providers`, `audio_usage`); S1–S4, S6–S8. `./scripts/verify.sh` → **206 passed, 1 deselected**; installed `audio-build` run by hand. `mcp` pinned `>=2,<3`. `plan`/`build` (S5) → Task 11, `draft`/`review` → Task 10. Not yet tried from a real MCP host.
+- **Task 13 (procedural sfx):** `providers/procedural.py`, 8 presets, default route for `sfx`; golden hashes in `tests/fixtures/procedural/`. `./scripts/verify.sh` → **236 passed, 7 skipped, 1 deselected**. Nobody has listened to the presets yet.
 
 ## Open
 - **Omni SFX spike:** added to plan Task 1 (LV9); needs the API key. The owner listens and decides on a provider.
@@ -39,5 +40,5 @@ next: `./scripts/verify.sh`
 - Working tree clean after this commit; no background jobs. Cost note: no paid API calls have been made.
 
 ## Next steps (exact commands, in order)
-1. `./scripts/verify.sh` → expect 206 passed, 1 deselected (baseline)
-2. With `GEMINI_API_KEY`: Task 1 live spikes (incl. omni-sfx), then Task 6 (`providers/lyria.py`). Without it: Task 13 (`procedural` SFX, first provider with real output) or Task 11 (build/manifest).
+1. `./scripts/verify.sh` → expect 236 passed, 7 skipped, 1 deselected (baseline)
+2. With `GEMINI_API_KEY`: Task 1 live spikes (incl. omni-sfx), then Task 6 (`providers/lyria.py`). Without it: Task 11 (build/manifest + lock, S5).

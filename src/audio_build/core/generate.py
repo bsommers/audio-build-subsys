@@ -113,6 +113,8 @@ def generate(
     for target, raw, done in finished:
         info = done.info
         notes = [*warnings, *(f"filtered: {reason}" for reason in raw.filtered), *done.warnings]
+        if note := raw.provider_meta.get("note"):
+            notes.append(str(note))
         if info.clipped:
             notes.append("audio is clipped at full scale")
         provenance = build_provenance(

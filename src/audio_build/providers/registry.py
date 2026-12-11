@@ -16,6 +16,7 @@ ENTRY_POINT_GROUP = "audio_build.providers"
 # id -> (module, class, extra). Add a provider only once it passes the contract suite.
 BUILTINS: dict[str, tuple[str, str, str | None]] = {
     "fake": ("audio_build.providers.fake", "FakeProvider", None),
+    "procedural": ("audio_build.providers.procedural", "ProceduralProvider", None),
 }
 
 

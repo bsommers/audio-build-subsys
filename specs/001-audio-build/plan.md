@@ -585,7 +585,9 @@ Includes `stinger` (clip + trim/fade, which needs the Task 7 trim; until then it
 ### Task 13: `procedural` SFX provider (offline fallback)
 **Files:** `providers/procedural.py` (sfxr-style: blip, coin, jump, hit, explosion, laser, powerup, UI
 click; seed-deterministic, pure-Python WAV)
-- [ ] C1–C7; deterministic bytes across runs; golden hashes in fixtures
+- [x] C1–C3, C6–C7 (C4/C5 do not apply to a local synth); deterministic bytes; golden hashes
+- Preset comes from `provider_opts.preset` or a whole word in the prompt; otherwise `Unsupported`.
+- Cross-OS identity is by construction (no libm); only run on Linux so far.
 
 ### Task 14: `lyria-vertex` provider. C1–C7; LV5
 

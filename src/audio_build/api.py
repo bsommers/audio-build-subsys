@@ -275,8 +275,15 @@ def doctor(session: Session) -> dict[str, Any]:
     for info in report["providers"]:
         if info["enabled"] and not info["ok"]:
             problems.append(f"{info['id']}: {info['reason']}")
-    if all(info["offline"] for info in report["providers"] if info["ok"]):
-        problems.append("no online provider is available, so no real audio can be generated")
+    ready = {info["id"]: info["kinds"] for info in report["providers"]
+             if info["enabled"] and info["ok"]}
+    uncovered = [
+        kind
+        for kind, candidates in sorted(session.config.routing.items())
+        if candidates and not any(kind in ready.get(name, ()) for name in candidates)
+    ]
+    if uncovered:
+        problems.append(f"no provider is ready for: {', '.join(uncovered)}")
     problems += usage(session)["warnings"]
     report["problems"] = problems
     return report

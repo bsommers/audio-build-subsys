@@ -213,7 +213,9 @@ def test_s6_every_command(cli, tmp_path):
     assert cli("providers")[1]["providers"][0]["id"] == "fake"
     code, doctor = cli("doctor")
     assert code == 0
-    assert any("no online provider" in problem for problem in doctor["problems"])
+    assert "no provider is ready for: ambience, music, sfx, song, speech, stinger" in (
+        doctor["problems"]
+    )  # this session has only `fake`, which routing never picks
     assert cli("usage", "--month", "2026-01")[1]["calls"] == 0
 
 
@@ -297,3 +299,14 @@ def test_library_exports():
     assert audio_build.probe is api.probe
     with pytest.raises(AttributeError):
         audio_build.nope  # noqa: B018
+
+
+async def test_s2_sfx_routes_to_procedural_over_stdio(tmp_path):
+    async with Client(stdio_client(server_params(tmp_path))) as client:
+        made = await client.call_tool("generate_audio", {"kind": "sfx", "prompt": "coin pickup"})
+        (result,) = made.structured_content["results"]
+        assert result["provenance"]["provider"] == "procedural"
+        assert any("preset 'coin'" in warning for warning in result["warnings"])
+        refused = await client.call_tool("generate_audio", {"kind": "sfx", "prompt": "dog bark"})
+        assert refused.structured_content["code"] == "unsupported_capability"
+        assert "coin" in refused.structured_content["hint"]

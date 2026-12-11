@@ -9,6 +9,7 @@ from audio_build.errors import ContentFiltered, MissingCredential, ProviderError
 from audio_build.models import AudioRequest, AudioSpec, OutputSpec
 from audio_build.providers.base import Provider, RunContext
 from audio_build.providers.fake import FakeProvider
+from audio_build.providers.procedural import ProceduralProvider
 from audio_build.providers.registry import default_registry
 from audio_build.secrets import SecretSource
 
@@ -21,12 +22,17 @@ class Harness:
 
     make: Callable[..., Provider]
     paid_calls: Callable[[Provider], int]
+    prompt: str = "a short cue"
+    remote: bool = True  # False: no HTTP errors or content filter to map (C4, C5)
 
 
 HARNESSES = {
     "fake": Harness(
         make=lambda *outcomes: FakeProvider(outcomes=outcomes, secret_name="FAKE_KEY"),
         paid_calls=lambda p: p.calls,
+    ),
+    "procedural": Harness(
+        make=ProceduralProvider, paid_calls=lambda p: 0, prompt="coin pickup", remote=False
     ),
 }
 
@@ -41,15 +47,22 @@ def harness(request):
 
 
 @pytest.fixture
+def remote(harness):
+    if not harness.remote:
+        pytest.skip("local provider: no HTTP errors or content filter")
+    return harness
+
+
+@pytest.fixture
 def ctx(tmp_path):
     return RunContext(
         secrets=SecretSource(env={"FAKE_KEY": SECRET}, credentials_path=tmp_path / "none.toml")
     )
 
 
-def request_for(provider, **spec):
+def request_for(harness, provider, **spec):
     kind = sorted(provider.capabilities().kinds)[0]
-    audio = AudioSpec(kind=kind, prompt="a short cue", **spec)
+    audio = AudioSpec(kind=kind, prompt=harness.prompt, **spec)
     return AudioRequest(spec=audio, out=OutputSpec("a"))
 
 
@@ -61,7 +74,7 @@ def test_c1_capabilities_are_pure_and_stable(harness, socket_disabled):
 
 def test_c2_validate_and_estimate_do_no_io(harness, socket_disabled):
     provider = harness.make()
-    req = request_for(provider)
+    req = request_for(harness, provider)
     provider.validate(req)
     provider.estimate(req)
     assert harness.paid_calls(provider) == 0
@@ -69,7 +82,7 @@ def test_c2_validate_and_estimate_do_no_io(harness, socket_disabled):
 
 def test_c3_generate_returns_one_item_per_variation(harness, ctx, socket_disabled):
     provider = harness.make()
-    results = provider.generate(request_for(provider, variations=3), ctx)
+    results = provider.generate(request_for(harness, provider, variations=3), ctx)
     assert len(results) == 3
     assert all(r.data and r.fmt in provider.capabilities().formats for r in results)
 
@@ -86,26 +99,28 @@ def test_c3_generate_returns_one_item_per_variation(harness, ctx, socket_disable
     ],
 )
 def test_c4_c6_http_errors_are_mapped_without_leaking_secrets(
-    harness, ctx, status, error, retryable
+    remote, ctx, status, error, retryable
 ):
+    harness = remote
     provider = harness.make(status)
     with pytest.raises(error) as exc:
-        provider.generate(request_for(provider), ctx)
+        provider.generate(request_for(harness, provider), ctx)
     assert exc.value.retryable is retryable
     assert exc.value.provider == provider.id
     assert SECRET not in f"{exc.value!r} {exc.value.to_dict()} {exc.value.__cause__!r}"
 
 
-def test_c5_content_filter(harness, ctx):
+def test_c5_content_filter(remote, ctx):
+    harness = remote
     provider = harness.make("filtered")
     with pytest.raises(ContentFiltered) as exc:
-        provider.generate(request_for(provider), ctx)
+        provider.generate(request_for(harness, provider), ctx)
     assert exc.value.message
 
 
 def test_c6_provider_meta_has_no_secrets(harness, ctx):
     provider = harness.make()
-    for item in provider.generate(request_for(provider), ctx):
+    for item in provider.generate(request_for(harness, provider), ctx):
         assert SECRET not in repr(dict(item.provider_meta))
 
 
