@@ -9,6 +9,7 @@ from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass, field
 from typing import Protocol, runtime_checkable
 
+from audio_build.errors import AudioBuildError, MissingCredential, ProviderError
 from audio_build.models import (
     AudioRequest,
     Capabilities,
@@ -29,7 +30,7 @@ class BudgetProtocol(Protocol):
     """Process- and build-wide spend and call counter."""
 
     def check_and_reserve(
-        self, estimate: CostEstimate, *, max_cost_usd: float | None = None
+        self, estimate: CostEstimate, *, max_cost_usd: float | None = None, calls: int = 1
     ) -> None: ...
 
 
@@ -82,3 +83,13 @@ class RunContext:
     log: logging.Logger = field(default_factory=lambda: logging.getLogger("audio_build"))
     clock: Callable[[], float] = time.time
     sleep: Callable[[float], None] = time.sleep
+
+
+def error_for_status(
+    status: int, detail: str, *, provider: str, secrets: SecretSource
+) -> AudioBuildError:
+    """Map an upstream HTTP status to a typed error with secrets redacted (C4, C6)."""
+    message = secrets.redact(f"{provider} returned HTTP {status}: {detail}")
+    if status in (401, 403):
+        return MissingCredential(message, provider=provider, hint="Check the key and its access")
+    return ProviderError(message, provider=provider, retryable=status == 429 or status >= 500)

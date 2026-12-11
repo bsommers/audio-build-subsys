@@ -5,7 +5,7 @@ next: `./scripts/verify.sh`
 
 # Checkpoint — audio-build — 2026-12-10
 
-**Status:** IN PROGRESS — needs resume (Tasks 2–3 complete, Task 1 web research done; owner gates & API key still open; offline Task 4 is next)
+**Status:** IN PROGRESS — needs resume (Tasks 2–4 complete; Lyria RealTime and Flow Music dropped; API key still needed for live spikes; offline Task 5 is next)
 
 - **Repo / Branch:** `origin` → https://github.com/bsommers/audio-build-subsys (public), branch `main`
 - **Python / Toolchain:** Python `3.13.7` via `uv` (`.python-version = 3.13`, `.venv/` synced with `uv sync --python 3.13 --group dev`), `ffmpeg` and `gcloud` available on PATH.
@@ -17,11 +17,12 @@ next: `./scripts/verify.sh`
 - **Task 3 (paths + audio I/O):** `core/paths.py` (`OutputRoot`, `sidecar_path`, `atomic_write`), `core/audio.py` (`probe_audio`, `WavWriter`); P1–P7, L4, G4, L11. `./scripts/verify.sh` → ruff and mypy clean, **77 passed, 1 deselected**; `./scripts/verify.sh --tier stress` → 1 passed.
 - **Note for Task 6:** `probe_audio` reads WAV in pure Python but needs ffmpeg for mp3/ogg/flac. Lyria clips are mp3, so either require ffmpeg for them or add an mp3 header parser (D5 vs G10).
 
-## Owner Gates & Decisions Needed
-1. **`lyria-live` shutdown (2026-12-15):** Google AI Studio / Gemini API release notes announce `lyria-realtime-exp`, `BidiGenerateMusic`, and `live.music.connect` shut down on December 15, 2026 with no direct replacement. Decide whether to drop `providers/lyria_live.py` & `live_console.py` and route `ambience` -> `lyria` (keeping generic `LiveSession`/`AudioSink` contracts), or still build Task 8/live engine against `fake` only.
-2. **`flow-music` gate (§7 R-FLOW):** No official Google Flow Music API exists; `useapi.net` requires a Google Flow browser refresh token + paid useapi.net plan ($8–$64/mo) and carries ToS/account-flag risk (useapi.net recommends a dedicated secondary Google account). Decide whether to drop `flow-music` or proceed under a secondary account.
-3. **Live API spikes (Task 1 remaining):** No `GEMINI_API_KEY`, `USEAPI_TOKEN`, or `~/.config/audio-build/credentials.toml` present yet. Provide `GEMINI_API_KEY` when ready to run Task 1 live spikes, or proceed directly with offline Tasks 3–5 & 7.
+- **Owner decision (2026-12-10):** Lyria RealTime (`lyria-live`, live engine and console; plan Task 8) and Flow Music (Task 12) are dropped from v1. Plan, config, extras and tests updated.
+- **Task 4 (registry, router, budget, usage, fake):** `providers/{registry,fake}.py`, `core/{router,budget,usage}.py`; RT1–RT7, C1–C7 (on fake), G6–G7. `./scripts/verify.sh` → **119 passed, 1 deselected**.
+
+## Open
+- **Live API spikes (Task 1 remaining):** no `GEMINI_API_KEY` or `~/.config/audio-build/credentials.toml` yet.
 
 ## Next steps (exact commands, in order)
-1. `./scripts/verify.sh` → expect 77 passed, 1 deselected (baseline)
-2. Start Task 4 (`providers/{registry,fake}.py`, `core/{router,budget,usage}.py`, `tests/contract/test_provider_contract.py`; RT1–RT7, C1–C7, G6–G7), or run Task 1 live spikes once `GEMINI_API_KEY` is configured.
+1. `./scripts/verify.sh` → expect 119 passed, 1 deselected (baseline)
+2. Start Task 5 (`core/{generate,provenance}.py`; tests G1–G10 against `fake`), or run Task 1 live spikes once `GEMINI_API_KEY` is configured.
