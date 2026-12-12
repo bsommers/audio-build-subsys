@@ -1,0 +1,21 @@
+{
+  "_comment": "Cursor MCP server config for audio-build.",
+  "_install": "Copy this file to ~/.cursor/mcp.json (user-global) or .cursor/mcp.json (project-scoped).",
+  "_note": "Replace /path/to/audio-build with the absolute path to this repository.",
+  "_key": "Set GEMINI_API_KEY in env or in ~/.config/audio-build/credentials.toml (chmod 600). Never put the key here.",
+  "_path_source": "Config path ~/.cursor/mcp.json verified against Cursor MCP docs (cursor.com/docs/mcp); unverified for project-scoped .cursor/mcp.json — check Cursor release notes.",
+  "mcpServers": {
+    "audio-build": {
+      "command": "uv",
+      "args": [
+        "run",
+        "--directory",
+        "/path/to/audio-build",
+        "audio-build-mcp"
+      ],
+      "env": {
+        "AUDIO_BUILD_OUTPUT_ROOT": "/path/to/your/output/directory"
+      }
+    }
+  }
+}

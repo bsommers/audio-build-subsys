@@ -1,0 +1,16 @@
+{
+  "_comment": "Claude Code MCP server config for audio-build.",
+  "_install": "claude mcp add audio-build -s user -- uv run --directory /path/to/audio-build audio-build-mcp",
+  "_note": "Replace /path/to/audio-build with the absolute path to this repository.",
+  "_key": "Set GEMINI_API_KEY in env or in ~/.config/audio-build/credentials.toml (chmod 600). Never put the key here.",
+  "command": "uv",
+  "args": [
+    "run",
+    "--directory",
+    "/path/to/audio-build",
+    "audio-build-mcp"
+  ],
+  "env": {
+    "AUDIO_BUILD_OUTPUT_ROOT": "/path/to/your/output/directory"
+  }
+}

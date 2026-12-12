@@ -1,0 +1,20 @@
+{
+  "_comment": "Grok Build MCP server config for audio-build.",
+  "_note": "Replace /path/to/audio-build with the absolute path to this repository.",
+  "_key": "Set GEMINI_API_KEY in env or in ~/.config/audio-build/credentials.toml (chmod 600). Never put the key here.",
+  "_path_source": "UNVERIFIED — Grok Build MCP config path could not be confirmed from public documentation. Check the xAI / Grok Build docs or settings for the correct location before using this file.",
+  "mcpServers": {
+    "audio-build": {
+      "command": "uv",
+      "args": [
+        "run",
+        "--directory",
+        "/path/to/audio-build",
+        "audio-build-mcp"
+      ],
+      "env": {
+        "AUDIO_BUILD_OUTPUT_ROOT": "/path/to/your/output/directory"
+      }
+    }
+  }
+}
