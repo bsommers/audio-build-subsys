@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any, cast
 
 from audio_build.config import load_config
+from audio_build.core.images import load_image
 from audio_build.errors import (
     AudioBuildError,
     ContentFiltered,
@@ -32,7 +33,7 @@ from audio_build.models import (
     Kind,
     RawAudio,
 )
-from audio_build.providers._gemini import map_error
+from audio_build.providers._gemini import map_error, sung_words
 from audio_build.providers.base import LiveSession, RunContext, mime_suffix, unusable
 
 CLIP = "lyria-3-clip-preview"  # 30 s
@@ -64,14 +65,14 @@ class LyriaVertexProvider:
         self._credentials = credentials  # None: the SDK resolves ADC on first request
         self._settings = settings  # None: [providers.lyria-vertex] in config.toml
         self._env = env
-        kinds: tuple[Kind, ...] = ("music", "ambience")  # instrumental only, so no song
+        kinds: tuple[Kind, ...] = ("song", "music", "ambience")
         self._caps = Capabilities(
             kinds=frozenset(kinds),
             formats=frozenset({"mp3"}),
-            models={kind: (CLIP, SONG) for kind in kinds},
+            models={"song": (SONG, CLIP), "music": (CLIP, SONG), "ambience": (CLIP, SONG)},
             duration_s={kind: (1.0, 600.0) for kind in kinds},
-            image_input=False,
-            lyrics=False,
+            image_input=True,
+            lyrics=True,
             seed=False,
             stems=False,
             realtime=False,
@@ -88,12 +89,6 @@ class LyriaVertexProvider:
         spec = req.spec
         if spec.kind not in self._caps.kinds:
             raise Unsupported(f"lyria-vertex has no {spec.kind} support", provider=self.id)
-        if spec.images or spec.lyrics is not None or spec.instrumental is False:
-            raise Unsupported(
-                "lyria-vertex is instrumental only and takes no images or lyrics",
-                hint="Use the lyria provider",
-                provider=self.id,
-            )
         if req.model is not None and req.model not in (CLIP, SONG):
             raise ValidationError(
                 f"lyria-vertex cannot use model {req.model!r}",
@@ -108,7 +103,7 @@ class LyriaVertexProvider:
             )
 
     def estimate(self, req: AudioRequest) -> CostEstimate:
-        usd = PRICE_USD[req.model or CLIP] * req.spec.variations
+        usd = PRICE_USD[self._model(req)] * req.spec.variations
         return CostEstimate(usd=usd, credits=None, basis="per_track")
 
     def generate(self, req: AudioRequest, ctx: RunContext) -> list[RawAudio]:
@@ -176,6 +171,9 @@ class LyriaVertexProvider:
     def live(self, ctx: RunContext) -> AbstractAsyncContextManager[LiveSession]:
         raise Unsupported("lyria-vertex has no realtime support", provider=self.id)
 
+    def _model(self, req: AudioRequest) -> str:
+        return req.model or self._caps.models[req.spec.kind][0]
+
     def _environ(self) -> Mapping[str, str]:
         return self._env if self._env is not None else os.environ
 
@@ -211,16 +209,25 @@ class LyriaVertexProvider:
 
     def _body(self, req: AudioRequest) -> dict[str, Any]:
         spec = req.spec
-        model = req.model or CLIP
+        model = self._model(req)
         parts = [spec.prompt]
         if spec.bpm:
             parts.append(f"Tempo: {spec.bpm} BPM.")
         if spec.key:
             parts.append(f"Key: {spec.key}.")
-        parts.append("Instrumental only, no vocals.")
+        if not _sings(req):
+            parts.append("Instrumental only, no vocals.")
         if spec.duration_s and model == SONG:
             parts.append(f"About {spec.duration_s:g} seconds long.")
-        return {"model": model, "input": "\n".join(parts), "store": False}
+        if spec.lyrics:
+            parts.append(f"Lyrics:\n{spec.lyrics}")
+        content: list[dict[str, str]] = [{"type": "text", "text": "\n".join(parts)}]
+        for source in spec.images:
+            mime, data = load_image(source)
+            encoded = base64.b64encode(data).decode()
+            content.append({"type": "image", "mime_type": mime, "data": encoded})
+        turn = {"type": "user_input", "content": content}
+        return {"model": model, "input": [turn], "store": False}
 
     def _parse(self, req: AudioRequest, response: Any) -> RawAudio | None:
         audio = response.output_audio
@@ -235,7 +242,7 @@ class LyriaVertexProvider:
         if req.spec.duration_s:
             note = (
                 "lyria treats the duration as a hint; the model chose the length"
-                if req.model == SONG
+                if self._model(req) == SONG
                 else f"{CLIP} makes a fixed clip of about 30 s"
             )
         return RawAudio(
@@ -243,6 +250,7 @@ class LyriaVertexProvider:
             fmt=fmt,
             sample_rate=None,
             channels=None,
+            lyrics=sung_words(_first_text(response)) if _sings(req) else None,
             provider_meta={"note": note} if note else {},
         )
 
@@ -267,6 +275,24 @@ class LyriaVertexProvider:
         elif error.hint and "AI Studio" in error.hint:
             error.hint = "It may still have been billed; check Cloud Billing before retrying"
         return error
+
+
+def _sings(req: AudioRequest) -> bool:
+    """Given lyrics are always sung; otherwise a song sings unless asked not to."""
+    spec = req.spec
+    if spec.lyrics:
+        return True
+    return spec.kind == "song" if spec.instrumental is None else not spec.instrumental
+
+
+def _first_text(response: Any) -> str | None:
+    """The reply lists the lyrics, then a description; `output_text` would join the two."""
+    for step in response.steps or []:
+        for block in getattr(step, "content", None) or []:
+            text = getattr(block, "text", None)
+            if text:
+                return str(text)
+    return None
 
 
 def _adc_file(env: Mapping[str, str]) -> bool:

@@ -23,7 +23,7 @@ from audio_build.models import (
     Health,
     RawAudio,
 )
-from audio_build.providers._gemini import KEY, make_client, map_error
+from audio_build.providers._gemini import KEY, make_client, map_error, sung_words
 from audio_build.providers.base import LiveSession, RunContext, mime_suffix, unusable
 
 SONG = "lyria-3.5"
@@ -203,17 +203,7 @@ class LyriaProvider:
             fmt=fmt,
             sample_rate=None,
             channels=None,
-            lyrics=_lyrics(response.output_text),
+            lyrics=sung_words(response.output_text),
             provider_meta={"note": note} if note else {},
             source=clip,
         )
-
-
-def _lyrics(text: str | None) -> str | None:
-    """`output_text` also carries markers like <instrumental> or [[A0]]; keep real words."""
-    lines = [
-        line
-        for line in (text or "").splitlines()
-        if not line.strip().startswith(("[[", "<instrumental"))
-    ]
-    return "\n".join(lines).strip() or None

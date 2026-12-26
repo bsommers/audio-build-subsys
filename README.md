@@ -48,7 +48,7 @@ uv run audio-build music "Calm forest morning, gentle strings" --max-cost 0.25 -
 | `gemini-tts` | speech | `GEMINI_API_KEY` |
 | `procedural` | retro sfx | nothing |
 | `omni-sfx` | realistic sfx, only when asked | `GEMINI_API_KEY`, `ffmpeg` |
-| `lyria-vertex` | music, ambience, only when asked (unverified live) | Google Cloud project and ADC |
+| `lyria-vertex` | song, music, ambience, only when asked (unverified live) | Google Cloud project and ADC |
 | `fake` | all, for tests; off by default | nothing |
 
 ## Money and records

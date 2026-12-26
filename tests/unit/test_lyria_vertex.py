@@ -50,6 +50,16 @@ OK = reply()
 EMPTY = (200, {"id": "", "status": "completed", "object": "interaction", "model": "m"})
 
 
+def prompt_text(net):
+    return net.sent[0]["input"][0]["content"][0]["text"]
+
+
+def sung(*texts):
+    status, body = reply()
+    said = [{"type": "model_output", "content": [{"type": "text", "text": t}]} for t in texts]
+    return (status, {**body, "steps": said + body["steps"]})
+
+
 class Network:
     def __init__(self, *replies):
         self.replies, self.sent, self.requests = list(replies), [], []
@@ -91,9 +101,10 @@ def test_request_goes_to_the_global_interactions_endpoint_with_adc(ctx):
         "https://aiplatform.googleapis.com/v1/projects/proj-1/locations/global/interactions"
     )
     assert net.requests[0].headers["authorization"] == "Bearer tok"
+    text = "calm theme\nTempo: 80 BPM.\nInstrumental only, no vocals."
     assert net.sent[0] == {
         "model": "lyria-3-clip-preview",
-        "input": "calm theme\nTempo: 80 BPM.\nInstrumental only, no vocals.",
+        "input": [{"type": "user_input", "content": [{"type": "text", "text": text}]}],
         "store": False,
     }
     assert [(r.data, r.fmt) for r in results] == [(b"ID3", "mp3")] * 2
@@ -104,7 +115,7 @@ def test_the_pro_model_is_asked_for_a_length(ctx):
     asked = request(model="lyria-3-pro-preview", duration_s=90)
     [item] = net.provider().generate(asked, ctx)
     assert net.sent[0]["model"] == "lyria-3-pro-preview"
-    assert "About 90 seconds long." in net.sent[0]["input"]
+    assert "About 90 seconds long." in prompt_text(net)
     assert "hint" in item.provider_meta["note"]
 
 
@@ -182,12 +193,11 @@ def test_paid_tracks_survive_a_later_failure(ctx):
 @pytest.mark.parametrize(
     "bad",
     [
-        request("song"),
-        request(instrumental=False),
+        request("stinger"),
         request(model="lyria-9"),
         request(provider_opts={"x": 1}),
     ],
-    ids=["song", "vocals", "model", "options"],
+    ids=["stinger", "model", "options"],
 )
 def test_bad_requests_are_refused_before_spending(ctx, bad):
     net = Network()
@@ -219,3 +229,39 @@ def test_a_wav_reply_is_still_finished(ctx, tmp_path):
         ledger=UsageLedger(tmp_path / "usage.json"),
     )
     assert result.fmt == "wav"
+
+
+def test_a_song_sings_the_given_lyrics_on_the_pro_model(ctx):
+    net = Network(sung("[[A0]]\nwe sail at dawn", "A slow sea shanty"))
+    [item] = net.provider().generate(request("song", lyrics="we sail at dawn"), ctx)
+    assert net.sent[0]["model"] == "lyria-3-pro-preview"
+    assert prompt_text(net) == "calm theme\nLyrics:\nwe sail at dawn"
+    assert item.lyrics == "we sail at dawn"  # not the description that follows
+
+
+@pytest.mark.parametrize(
+    ("kind", "instrumental", "sings"),
+    [("song", None, True), ("song", True, False), ("music", None, False), ("music", False, True)],
+)
+def test_who_sings(ctx, kind, instrumental, sings):
+    net = Network(sung("la la"))
+    [item] = net.provider().generate(request(kind, instrumental=instrumental), ctx)
+    assert ("no vocals" not in prompt_text(net)) is sings
+    assert item.lyrics == ("la la" if sings else None)
+
+
+def test_images_go_with_the_prompt(ctx, tmp_path):
+    png = b"\x89PNG\r\n\x1a\nfake"
+    (tmp_path / "art.png").write_bytes(png)
+    net = Network(OK)
+    net.provider().generate(request(images=(str(tmp_path / "art.png"),)), ctx)
+    image = net.sent[0]["input"][0]["content"][1]
+    assert image == {
+        "type": "image",
+        "mime_type": "image/png",
+        "data": base64.b64encode(png).decode(),
+    }
+
+
+def test_the_estimate_follows_the_model_for_the_kind():
+    assert LyriaVertexProvider().estimate(request("song")).usd == pytest.approx(0.08)

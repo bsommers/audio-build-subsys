@@ -143,7 +143,7 @@ enabled = true
 **Status: available, needs ADC; unverified live.** Built and tested against a mocked network
 only; no real Vertex call has been made. Google lists both models as preview.
 
-**Kinds:** music, ambience (instrumental only)  
+**Kinds:** song, music, ambience  
 **Auth:** Application Default Credentials (ADC) — `gcloud auth application-default login`  
 **Offline:** no  
 **Watermark:** SynthID  
@@ -151,8 +151,8 @@ only; no real Vertex call has been made. Google lists both models as preview.
 
 | Model ID | Output | List price (unverified) |
 |---|---|---|
-| `lyria-3-clip-preview` (default) | clip of 30 s, MP3 | $0.04 / clip |
-| `lyria-3-pro-preview` (`--model`) | up to 184 s, MP3 | $0.08 / track |
+| `lyria-3-clip-preview` (default for music, ambience) | clip of 30 s, MP3 | $0.04 / clip |
+| `lyria-3-pro-preview` (default for song) | up to 184 s, MP3 | $0.08 / track |
 
 The pipeline converts the MP3 to the format you ask for, so WAV output needs `ffmpeg`.
 
@@ -172,8 +172,12 @@ project = "my-project"
 audio-build music "calm theme" --provider lyria-vertex --out theme.wav
 ```
 
-- No `seed`, lyrics or reference images. The models can sing, but this provider asks for
-  instrumentals only.
+- A `song` is sung unless `instrumental` is true; `music` and `ambience` are instrumental unless
+  it is false. `lyrics` (songs only) go into the prompt, as do the vocal style and language you
+  describe. The lyrics the model reports are saved with the result.
+- Up to 10 reference images. Google's guide shows inline data for PNG only, so JPEG and WebP
+  are untested.
+- No `seed`.
 - The clip model has a fixed length. The pro model takes the duration as a hint in the
   prompt, as do `bpm` and `key`.
 - `providers`/`doctor` only check for a project and an ADC file. On a machine that gets

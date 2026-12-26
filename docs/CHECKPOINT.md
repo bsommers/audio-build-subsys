@@ -6,7 +6,7 @@ next: nothing queued; the owner picks
 # Checkpoint — audio-build — 2026-12-25
 
 - **Repo:** https://github.com/bilGameForge/audio-build-subsys (public), branch `main`.
-- **Baseline:** `./scripts/verify.sh` → ruff and mypy clean, **469 passed, 7 skipped, 8 deselected**.
+- **Baseline:** `./scripts/verify.sh` → ruff and mypy clean, **475 passed, 7 skipped, 8 deselected**.
 - **Toolchain:** Python 3.13 via `uv`; `uv sync --python 3.13 --group dev --extra lyria --extra vertex`.
 
 ## Next
@@ -38,7 +38,8 @@ next: nothing queued; the owner picks
 - **Live tests pass (2026-12-14, after the owner fixed billing):** `AUDIO_BUILD_LIVE=1 ./scripts/verify.sh --tier live` → 5 passed, 1 skipped (LV1–LV3, LV6, LV8 passed).
 - **LV5 (`lyria-vertex`) skipped:** no ADC or project. Unverified: that the service accepts the SDK's request,
   the reply format (MP3 documented, one note says WAV), the filtered-reply shape, the $0.04/$0.08 prices.
-  Instrumental music and ambience only, though Lyria 3 can sing and take images.
+  Vocals, lyrics and images added 2026-12-25 (mocked only). Also unverified: the `user_input` request shape
+  with an image, inline JPEG/WebP (the guide shows PNG), and that the first reply text block is the lyrics.
 - **MCP config paths (checked 2026-12-14, docs):** all three now sourced. Grok global config: 9 tools listed by `grok mcp doctor`. Antigravity global: listed by `agy mcp list`, server not started. Not run in Cursor (`cursor-agent` here is a link to Grok's binary) or with a project config in any host.
 - **MCP host test passed (2026-12-14):** headless Claude Code 2.1.347, stdio, no credentials; all 9 tools listed and called. Online providers and the `claude mcp add` install command not exercised.
 - **Listening (2026-12-14):** owner says "they all sound good so far". All 8 presets were played (`~/audio-build-samples/2026-12-14-presets/`); how many of the live samples were heard is not confirmed (`~/audio-build-samples/2026-12-14-live/`; its records were lost, `RECONSTRUCTED.md` there).
@@ -74,6 +75,7 @@ next: nothing queued; the owner picks
   Google's model, deprecation and release-note pages read show no notice.
 
 ## Owner decisions
+- 2026-12-25: "add vocals and image input to lyria-vertex". Done on branch `feat/lyria-vertex-vocals-images`.
 - 2026-12-25 (later): "move the lyria-vertex provider to Lyria 3". Replaces the parking below.
 - 2026-12-25: Vertex parked ("fix the record-keeping gaps and park Vertex"). Reason given to the owner:
   `lyria-vertex` only offers `lyria-002`, reported to shut down 2027-01-28, and `lyria` already covers music.

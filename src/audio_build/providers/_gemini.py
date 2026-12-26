@@ -49,3 +49,13 @@ def map_error(exc: Exception, ctx: RunContext, *, provider: str) -> AudioBuildEr
         hint="It may still have been billed; check AI Studio before retrying",
         provider=provider,
     )
+
+
+def sung_words(text: str | None) -> str | None:
+    """Lyria's text also carries markers like <instrumental> or [[A0]]; keep real words."""
+    lines = [
+        line
+        for line in (text or "").splitlines()
+        if not line.strip().startswith(("[[", "<instrumental"))
+    ]
+    return "\n".join(lines).strip() or None
