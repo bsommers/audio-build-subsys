@@ -18,7 +18,7 @@ next: nothing queued; the owner picks
 ## Handbook and game-skills
 - Handbook: the release change is pull request #10 in game-factory-handbook
   (https://github.com/bilGameForge/game-factory-handbook/pull/10), pushed on 2026-12-26 at the owner's
-  request and **not merged yet**. It sets the catalog status to `released`, updates the page and index row,
+  request and merged as 3c2d89b6. It sets the catalog status to `released`, updates the page and index row,
   and re-renders the ecosystem map. `npm run verify` and `npm test` were green on it after a rebase onto
   the handbook's `main`. Nothing else is owed for the release.
 - game-skills: nothing to update. The two audio skills are still planned, and the release changed no
