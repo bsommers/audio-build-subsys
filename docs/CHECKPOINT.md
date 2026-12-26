@@ -15,11 +15,12 @@ next: nothing queued; the owner picks
 2. `lyria-vertex` on Lyria 3: to try it, `docs/setup-checklist.md`, then LV5 (about $0.04, needs a go-ahead).
 3. "Imperial thought agents": set aside by the owner on 2026-12-20. The description is not in any transcript, memory or repo file; ask for it again if they raise it.
 
-## Handbook update needed
-- The handbook change for the release is committed in the handbook checkout on the local branch
-  `docs/audio-build-v0.1.0` (`afa9396`) and **not pushed**: the handbook's rules say to push only when the
-  owner asks. It sets the catalog status to `released`, updates the page and index row, and re-renders the
-  ecosystem map; `npm run verify` there is green. Push it and open a pull request once the owner agrees.
+## Handbook and game-skills
+- Handbook: the release change is pull request #10 in game-factory-handbook
+  (https://github.com/bilGameForge/game-factory-handbook/pull/10), pushed on 2026-12-26 at the owner's
+  request and **not merged yet**. It sets the catalog status to `released`, updates the page and index row,
+  and re-renders the ecosystem map. `npm run verify` and `npm test` were green on it after a rebase onto
+  the handbook's `main`. Nothing else is owed for the release.
 - game-skills: nothing to update. The two audio skills are still planned, and the release changed no
   command, flag, format or paid behaviour.
 
